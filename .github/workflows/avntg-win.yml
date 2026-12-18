@@ -163,7 +163,7 @@ jobs:
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
           if errorlevel 1 exit /b 1
 
-          cmake --build ..\out --config Release --target Telegram -- -j 3 -k 0
+          cmake --build ..\out --config Release --target Telegram -- -j 4 -k 0
           if errorlevel 1 (
             echo Retrying remaining targets with -j 1 to avoid MSVC C1060 heap pressure...
             cmake --build ..\out --config Release --target Telegram -- -j 1

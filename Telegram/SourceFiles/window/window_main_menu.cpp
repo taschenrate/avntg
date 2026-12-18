@@ -862,15 +862,15 @@ void MainMenu::setupMenu() {
 		{ &st::menuIconStealth }
 	)->toggleOn(
 		rpl::single(rpl::empty) | rpl::then(
-			AvnTg::Settings::instance().streamerChanged()
+			::AvnTg::Settings::instance().streamerChanged()
 		) | rpl::map([] {
-			return AvnTg::Settings::instance().streamerMode();
+			return ::AvnTg::Settings::instance().streamerMode();
 		}) | rpl::distinct_until_changed());
 	streamerBtn->toggledChanges(
 	) | rpl::filter([=](bool value) {
-		return value != AvnTg::Settings::instance().streamerMode();
+		return value != ::AvnTg::Settings::instance().streamerMode();
 	}) | rpl::on_next([=](bool value) {
-		AvnTg::Settings::instance().setStreamerMode(value);
+		::AvnTg::Settings::instance().setStreamerMode(value);
 	}, streamerBtn->lifetime());
 
 	const auto ghostBtn = addAction(
@@ -878,16 +878,16 @@ void MainMenu::setupMenu() {
 		{ &st::menuIconLock }
 	)->toggleOn(
 		rpl::single(rpl::empty) | rpl::then(
-			AvnTg::Settings::instance().ghostChanged()
+			::AvnTg::Settings::instance().ghostChanged()
 		) | rpl::map([] {
-			return AvnTg::Settings::instance().ghostMode();
+			return ::AvnTg::Settings::instance().ghostMode();
 		}) | rpl::distinct_until_changed());
 	ghostBtn->toggledChanges(
 	) | rpl::filter([=](bool value) {
-		return value != AvnTg::Settings::instance().ghostMode();
+		return value != ::AvnTg::Settings::instance().ghostMode();
 	}) | rpl::on_next([=](bool value) {
-		AvnTg::Settings::instance().setGhostMode(value);
-		AvnTg::Ghost::ResetSessionWarnings();
+		::AvnTg::Settings::instance().setGhostMode(value);
+		::AvnTg::Ghost::ResetSessionWarnings();
 	}, ghostBtn->lifetime());
 
 	addAction(
