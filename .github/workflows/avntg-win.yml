@@ -27,9 +27,12 @@ jobs:
           wsl --shutdown 2> $null
           Remove-Item "C:\Android\android-sdk", "C:\Program Files\dotnet", "C:\Miniconda", "C:\msys64", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "$env:LOCALAPPDATA\Docker", "C:\ProgramData\DockerDesktop", "C:\Program Files\PostgreSQL", "C:\PostgreSQL", "C:\Program Files\MongoDB", "C:\Program Files\MySQL" -Recurse -Force -ErrorAction SilentlyContinue
           Remove-Item "C:\ghcup", "C:\cabal", "C:\Program Files\LLVM", "C:\vcpkg", "C:\tools\kotlinc", "C:\tools\php", "C:\tools\Apache24", "C:\tools\nginx-*", "C:\selenium", "C:\SeleniumWebDrivers", "C:\Program Files\R", "C:\Program Files (x86)\R", "C:\rtools*", "C:\Program Files\Google\Chrome*", "C:\Program Files (x86)\Google\Chrome*", "C:\Program Files\Mozilla Firefox*", "C:\ProgramData\Package Cache" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item "C:\Program Files\Microsoft SQL Server", "C:\Strawberry", "C:\mingw64", "C:\Program Files\nodejs", "C:\Program Files\Amazon", "C:\Program Files\ImageMagick*", "C:\Program Files (x86)\Microsoft SDKs\Azure", "C:\ProgramData\Chocolatey" -Recurse -Force -ErrorAction SilentlyContinue
           Get-ChildItem "C:\ProgramData\Microsoft\VisualStudio\Packages" -Exclude _Instances -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-          Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_*, C:\hostedtoolcache\windows\NuGet* -Recurse -Force -ErrorAction SilentlyContinue
-          Write-Host ('{0:N1} GB -> {1:N1} GB free' -f $before, ((Get-PSDrive C).Free / 1GB))
+          Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_*, C:\hostedtoolcache\windows\NuGet*, C:\hostedtoolcache\windows\stack -Recurse -Force -ErrorAction SilentlyContinue
+          Write-Host ('C: {0:N1} GB -> {1:N1} GB free' -f $before, ((Get-PSDrive C).Free / 1GB))
+          $d = Get-PSDrive -Name D -ErrorAction SilentlyContinue
+          if ($d) { Write-Host ('D: {0:N1} GB free' -f ($d.Free / 1GB)) }
           exit 0
 
       - name: Prepare directories.
@@ -115,6 +118,25 @@ jobs:
           path: ${{ env.LibrariesPath }}
           key: ${{ steps.cache-libs.outputs.cache-primary-key }}
 
+      - name: Prepare build disk space.
+        shell: pwsh
+        run: |
+          Remove-Item (Join-Path $env:TBUILD 'ThirdParty\msys64') -Recurse -Force -ErrorAction SilentlyContinue
+          $cFree = (Get-PSDrive C).Free
+          Write-Host ('Before build - C: {0:N1} GB free' -f ($cFree / 1GB))
+          $d = Get-PSDrive -Name D -ErrorAction SilentlyContinue
+          if ($d) {
+            Write-Host ('Before build - D: {0:N1} GB free' -f ($d.Free / 1GB))
+            if ($d.Free -gt $cFree) {
+              $outLink = Join-Path $env:TBUILD "$($env:REPO_NAME)\out"
+              if (-not (Test-Path $outLink)) {
+                New-Item -ItemType Directory -Force -Path 'D:\avntg-out' | Out-Null
+                cmd /c mklink /d "$outLink" "D:\avntg-out"
+              }
+            }
+          }
+          exit 0
+
       - name: Configure and build AvnTG Release x64.
         env:
           SECRET_API_ID: ${{ secrets.TDESKTOP_API_ID }}
@@ -130,11 +152,12 @@ jobs:
             -D TDESKTOP_API_ID=%API_ID% ^
             -D TDESKTOP_API_HASH=%API_HASH% ^
             -D CMAKE_CONFIGURATION_TYPES=Release ^
+            -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
             -D DESKTOP_APP_ENABLE_LTO=OFF ^
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
 
-          cmake --build ..\out --config Release --target Telegram --parallel
+          cmake --build ..\out --config Release --target Telegram -- /m:2 /p:CL_MPcount=2
 
       - name: Package portable AvnTG.exe.
         shell: pwsh

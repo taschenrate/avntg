@@ -169,13 +169,19 @@ void ShowColdArchive(not_null<Window::SessionController*> controller) {
 	}
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(rpl::single(u"PIN суб-архива"_q));
-		const auto field = box->addRow(
-			object_ptr<Ui::PasswordInput>(
-				box,
-				st::defaultInputField,
-				rpl::single(u"Введите PIN-код"_q),
-				QString()),
+		const auto &fieldSt = st::defaultInputField;
+		const auto row = box->addRow(
+			object_ptr<Ui::RpWidget>(box),
 			st::boxPadding);
+		row->resize(row->width(), fieldSt.heightMin);
+		const auto field = Ui::CreateChild<Ui::PasswordInput>(
+			row,
+			fieldSt,
+			rpl::single(u"Введите PIN-код"_q),
+			QString());
+		row->sizeValue() | rpl::on_next([=](QSize size) {
+			field->resize(size.width(), field->height());
+		}, row->lifetime());
 		const auto errorLabel = box->addRow(
 			object_ptr<Ui::FlatLabel>(box, QString(), st::boxLabel),
 			QMargins(st::boxPadding.left(), 4, st::boxPadding.right(), 0));
@@ -193,7 +199,7 @@ void ShowColdArchive(not_null<Window::SessionController*> controller) {
 		QObject::connect(field, &Ui::MaskedInputField::submitted, submit);
 		box->addButton(rpl::single(u"Открыть"_q), submit);
 		box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
-		field->setFocus();
+		box->setFocusCallback([=] { field->setFocusFast(); });
 	}));
 }
 

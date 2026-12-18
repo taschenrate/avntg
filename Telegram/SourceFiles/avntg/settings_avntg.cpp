@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/fields/password_input.h"
 #include "ui/widgets/labels.h"
 #include "ui/wrap/vertical_layout.h"
+#include "ui/rp_widget.h"
 #include "ui/ui_utility.h"
 #include "window/window_session_controller.h"
 #include "styles/style_boxes.h"
@@ -40,6 +41,26 @@ namespace Settings {
 namespace {
 
 using namespace Builder;
+
+not_null<Ui::PasswordInput*> AddPasswordRow(
+		not_null<Ui::GenericBox*> box,
+		rpl::producer<QString> placeholder,
+		const QString &value) {
+	const auto &fieldSt = st::defaultInputField;
+	const auto row = box->addRow(
+		object_ptr<Ui::RpWidget>(box),
+		st::boxPadding);
+	row->resize(row->width(), fieldSt.heightMin);
+	const auto field = Ui::CreateChild<Ui::PasswordInput>(
+		row,
+		fieldSt,
+		std::move(placeholder),
+		value);
+	row->sizeValue() | rpl::on_next([=](QSize size) {
+		field->resize(size.width(), field->height());
+	}, row->lifetime());
+	return field;
+}
 
 template <typename Getter>
 [[nodiscard]] rpl::producer<bool> ReactiveFlag(Getter &&getter) {
@@ -70,13 +91,10 @@ void ShowAiCredentialsBox(not_null<Window::SessionController*> controller) {
 				rpl::single(u"Custom Endpoint URL (опционально)"_q),
 				s.aiEndpoint()),
 			st::boxPadding);
-		const auto keyField = box->addRow(
-			object_ptr<Ui::PasswordInput>(
-				box,
-				st::defaultInputField,
-				rpl::single(u"API-ключ (хранится в Windows DPAPI)"_q),
-				s.aiApiKey()),
-			st::boxPadding);
+		const auto keyField = AddPasswordRow(
+			box,
+			rpl::single(u"API-ключ (хранится в Windows DPAPI)"_q),
+			s.aiApiKey());
 
 		box->addButton(tr::lng_settings_save(), [=] {
 			auto &cfg = ::AvnTg::Settings::instance();
@@ -135,13 +153,10 @@ void ShowAiPromptEditorBox(not_null<Window::SessionController*> controller) {
 void ShowPinConfigBox(not_null<Window::SessionController*> controller) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(rpl::single(u"PIN суб-архива (опционально)"_q));
-		const auto field = box->addRow(
-			object_ptr<Ui::PasswordInput>(
-				box,
-				st::defaultInputField,
-				rpl::single(u"Новый PIN (пусто = без блокировки)"_q),
-				QString()),
-			st::boxPadding);
+		const auto field = AddPasswordRow(
+			box,
+			rpl::single(u"Новый PIN (пусто = без блокировки)"_q),
+			QString());
 		box->addButton(tr::lng_settings_save(), [=] {
 			const auto pin = field->getLastText().trimmed();
 			if (pin.isEmpty()) {
@@ -154,6 +169,7 @@ void ShowPinConfigBox(not_null<Window::SessionController*> controller) {
 			box->closeBox();
 		});
 		box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
+		box->setFocusCallback([=] { field->setFocusFast(); });
 	}));
 }
 
@@ -298,7 +314,9 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 		.id = u"avntg/folders/top"_q,
 		.title = rpl::single(u"Папки сверху над чатами (иначе сбоку)"_q),
 		.icon = { &st::menuIconShowInFolder },
-		.toggled = Core::App().settings().chatFiltersHorizontalValue(),
+		.toggled = rpl::single(
+			Core::App().settings().chatFiltersHorizontal()
+		) | rpl::then(Core::App().settings().chatFiltersHorizontalChanges()),
 		.onClick = [=] {
 			auto &core = Core::App().settings();
 			core.setChatFiltersHorizontal(!core.chatFiltersHorizontal());

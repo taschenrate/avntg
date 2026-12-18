@@ -745,6 +745,7 @@ void Filler::addToggleFolder() {
 
 void Filler::addToggleUnreadMark() {
 	const auto peer = _peer;
+	const auto show = _controller->uiShow();
 	const auto unread = MarkAsReadMenu::IsUnreadThread(_thread);
 	const auto history = _request.key.history();
 	if (!_thread || !_thread->canToggleUnread(unread)) {
@@ -777,7 +778,7 @@ void Filler::addToggleUnreadMark() {
 				}
 			};
 			AvnTg::Ghost::ConfirmAction(
-				_controller->uiShow(),
+				show,
 				AvnTg::GhostAction::MarkRead,
 				runMark);
 		} else if (const auto sublist = thread->asSublist()) {
@@ -912,7 +913,7 @@ void Filler::addToggleArchive() {
 		isFrozen
 			? u"Разморозить из Суб-архива"_q
 			: u"Заморозить в Суб-архив"_q,
-		[=, show = _controller->uiShow()] {
+		[show = _controller->uiShow(), history, isFrozen] {
 			AvnTg::ToggleHistoryFrozen(show, history, !isFrozen);
 		},
 		isFrozen ? &st::menuIconUnarchive : &st::menuIconArchive);
