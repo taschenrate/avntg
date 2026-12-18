@@ -18,6 +18,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_sending.h"
 #include "api/api_unread_things.h"
 #include "apiwrap.h"
+#include "avntg/avntg_ghost.h"
+#include "avntg/avntg_logic.h"
+#include "avntg/avntg_settings.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "base/call_delayed.h"
 #include "base/event_filter.h"
@@ -502,6 +505,30 @@ HistoryWidget::HistoryWidget(
 	) | rpl::on_next([=](Qt::KeyboardModifiers modifiers) {
 		sendWithModifiers(modifiers);
 	}, _field->lifetime());
+
+	_avntgAiCard = base::make_unique_q<AvnTg::AiAssistantCard>(this);
+	_avntgAiCard->applyRequested(
+	) | rpl::on_next([=](const QString &text) {
+		_field->setText(text);
+		_field->setFocus();
+	}, _avntgAiCard->lifetime());
+	_avntgAiCard->sendRequested(
+	) | rpl::on_next([=](const QString &text) {
+		_field->setText(text);
+		send({});
+	}, _avntgAiCard->lifetime());
+	_avntgAiCard->visibilityOrHeightChanged(
+	) | rpl::on_next([=] {
+		moveFieldControls();
+	}, _avntgAiCard->lifetime());
+	rpl::single(rpl::empty) | rpl::then(
+		AvnTg::Settings::instance().streamerChanged()
+	) | rpl::on_next([=] {
+		const auto &s = AvnTg::Settings::instance();
+		const auto allowMsgs = AvnTg::CanShowActiveChatMessages(s.streamerPolicy());
+		_scroll->setVisible(allowMsgs);
+		update();
+	}, lifetime());
 	_field->cancelled(
 	) | rpl::on_next([=] {
 		if (_peer && _peer->amMonoforumAdmin()) {
@@ -2449,6 +2476,9 @@ void HistoryWidget::fieldChanged() {
 	});
 
 	checkCharsCount();
+	if (_avntgAiCard) {
+		_avntgAiCard->onDraftChanged(_field->getLastText());
+	}
 
 	updateSendButtonType();
 	if (!fieldHasSendText()) {
@@ -3860,6 +3890,11 @@ void HistoryWidget::showHistory(
 void HistoryWidget::setHistory(History *history) {
 	if (_history == history) {
 		return;
+	}
+	AvnTg::Settings::instance().setActiveOpenedFrozenPeer(
+		history ? history->peer->id.value : 0);
+	if (_avntgAiCard) {
+		_avntgAiCard->resetDraft();
 	}
 	_aiRewrite->setPeer(nullptr);
 	_pullToNext->setHistory(history);
@@ -6099,12 +6134,28 @@ void HistoryWidget::send(Api::SendOptions options, bool withAiStyle) {
 	if (withAiStyle && interceptSendWithAiStyle(options)) {
 		return;
 	}
-	sendTextWithTags(
-		_field->getTextWithAppliedMarkdown(),
-		true,
-		options,
-		nullptr,
-		true);
+	auto textWithTags = _field->getTextWithAppliedMarkdown();
+	if (AvnTg::Settings::instance().aiAutoDotOnSend()
+		&& !textWithTags.text.trimmed().isEmpty()) {
+		textWithTags.text = QString::fromStdString(
+			AvnTg::ApplyAutoDotOnSend(textWithTags.text.toStdString()));
+	}
+	if (_avntgAiCard) {
+		_avntgAiCard->resetDraft();
+	}
+	AvnTg::Ghost::ConfirmAction(
+		controller()->uiShow(),
+		AvnTg::GhostAction::SendMessage,
+		[weak = base::make_weak(this), textWithTags, options] {
+			if (const auto strong = weak.get()) {
+				strong->sendTextWithTags(
+					textWithTags,
+					true,
+					options,
+					nullptr,
+					true);
+			}
+		});
 }
 
 void HistoryWidget::sendRichDraft(
@@ -7951,6 +8002,16 @@ void HistoryWidget::moveFieldControls() {
 	_reportMessages->setGeometry(fullWidthButtonRect);
 	if (_sendRestriction) {
 		_sendRestriction->setGeometry(fullWidthButtonRect);
+	}
+	if (_avntgAiCard && _avntgAiCard->isCardVisible()) {
+		const auto cardWidth = std::max(240, std::min(width() - 24, 560));
+		const auto cardHeight = _avntgAiCard->desiredHeight();
+		const auto cardX = (width() - cardWidth) / 2;
+		const auto cardY = std::max(
+			_topBar->bottomNoMargins() + 8,
+			_field->y() - st::historySendPadding - cardHeight - 6);
+		_avntgAiCard->setGeometry(cardX, cardY, cardWidth, cardHeight);
+		_avntgAiCard->raise();
 	}
 }
 

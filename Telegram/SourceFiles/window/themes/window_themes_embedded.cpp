@@ -374,14 +374,14 @@ std::vector<EmbeddedScheme> EmbeddedThemes() {
 		},
 		EmbeddedScheme{
 			EmbeddedType::Night,
-			qColor("485761"),
-			qColor("5ca7d4"),
-			qColor("6b808d"),
-			qColor("6b808d"),
-			qColor("5ca7d4"),
+			qColor("0d0d0f"),
+			qColor("ff6b00"),
+			qColor("1c1c21"),
+			qColor("26262c"),
+			qColor("ff8c1a"),
 			name(tr::lng_settings_theme_tinted),
 			":/gui/night.tdesktop-theme",
-			qColor("5288c1")
+			qColor("ff6b00")
 		},
 		EmbeddedScheme{
 			EmbeddedType::NightGreen,

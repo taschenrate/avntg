@@ -45,6 +45,7 @@ public:
 		FilterEmojiIconPaint paintEmoji;
 	};
 	void setSectionIcons(std::vector<SectionIcon> icons);
+	void setIconOnlySections(std::vector<bool> iconOnly);
 	void setLockedFrom(int index);
 	[[nodiscard]] int lockedFrom() const {
 		return _lockedFrom;
@@ -84,7 +85,10 @@ private:
 	[[nodiscard]] int calculateLockedFromX() const;
 	[[nodiscard]] auto sectionIcon(int index) const
 	-> const style::internal::Icon*;
-	[[nodiscard]] int iconExtraWidth(const style::internal::Icon *icon) const;
+	[[nodiscard]] bool isIconOnly(int index) const;
+	[[nodiscard]] int iconExtraWidth(
+		int index,
+		const style::internal::Icon *icon) const;
 	[[nodiscard]] int badgeExtraWidth(int index) const;
 	void updateSectionsContentWidths();
 
@@ -102,6 +106,7 @@ private:
 	const int _iconSkip;
 	ChatsFiltersTabsMode _tabsMode = ChatsFiltersTabsMode::TextOnly;
 	std::vector<SectionIcon> _sectionIcons;
+	std::vector<bool> _iconOnlySections;
 	std::vector<int> _cachedBadgeWidths;
 	int _cachedBadgeHeight = 0;
 	int _lockedFrom = 0;

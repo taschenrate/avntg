@@ -156,6 +156,7 @@ public:
 		const QVector<MTPDialogFilter> &result,
 		bool tagsEnabled);
 
+	void refreshAvnTgFilters();
 	void load();
 	void reload();
 	void apply(const MTPUpdate &update);
@@ -234,8 +235,10 @@ private:
 
 	void checkLoadMoreChatsLists();
 	void loadMoreChatsList(FilterId id);
+	bool ensureAvnTgFilters();
 
 	const not_null<Session*> _owner;
+	rpl::lifetime _avntgLifetime;
 
 	std::vector<ChatFilter> _list;
 	base::flat_map<FilterId, std::unique_ptr<Dialogs::MainList>> _chatsLists;

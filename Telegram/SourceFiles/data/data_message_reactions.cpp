@@ -9,6 +9,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_global_privacy.h"
 #include "apiwrap.h"
+#include "avntg/avntg_ghost.h"
+#include "avntg/avntg_settings.h"
 #include "base/call_delayed.h"
 #include "base/timer_rpl.h"
 #include "base/unixtime.h"
@@ -37,6 +39,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/localimageloader.h"
 #include "ui/image/image_location_factory.h"
 #include "ui/animated_icon.h"
+#include "window/window_controller.h"
+#include "window/window_session_controller.h"
 
 #include "styles/style_chat.h"
 
@@ -1478,33 +1482,56 @@ std::optional<Reaction> Reactions::parse(const MTPAvailableEffect &entry) {
 
 void Reactions::send(not_null<HistoryItem*> item, bool addToRecent) {
 	const auto id = item->fullId();
-	auto &api = _owner->session().api();
-	auto i = _sentRequests.find(id);
-	if (i != end(_sentRequests)) {
-		api.request(i->second).cancel();
-	} else {
-		i = _sentRequests.emplace(id).first;
+	const auto sendNow = [=](not_null<HistoryItem*> target) {
+		const auto targetId = target->fullId();
+		auto &api = _owner->session().api();
+		auto i = _sentRequests.find(targetId);
+		if (i != end(_sentRequests)) {
+			api.request(i->second).cancel();
+		} else {
+			i = _sentRequests.emplace(targetId).first;
+		}
+		const auto chosen = target->chosenReactions();
+		using Flag = MTPmessages_SendReaction::Flag;
+		const auto flags = (chosen.empty() ? Flag(0) : Flag::f_reaction)
+			| (addToRecent ? Flag::f_add_to_recent : Flag(0));
+		i->second = api.request(MTPmessages_SendReaction(
+			MTP_flags(flags),
+			target->history()->peer->input(),
+			MTP_int(targetId.msg),
+			MTP_vector<MTPReaction>(chosen | ranges::views::filter([](
+					const ReactionId &id) {
+				return !id.paid();
+			}) | ranges::views::transform(
+				ReactionToMTP
+			) | ranges::to<QVector<MTPReaction>>())
+		)).done([=](const MTPUpdates &result) {
+			_sentRequests.remove(targetId);
+			_owner->session().api().applyUpdates(result);
+		}).fail([=](const MTP::Error &error) {
+			_sentRequests.remove(targetId);
+		}).send();
+	};
+	const auto &avntg = AvnTg::Settings::instance();
+	if (avntg.ghostMode() && avntg.ghostWarnBeforeReveal()) {
+		const auto window = Core::App().activeWindow();
+		const auto show = (window && window->sessionController())
+			? window->sessionController()->uiShow()
+			: nullptr;
+		if (show) {
+			const auto owner = _owner;
+			AvnTg::Ghost::ConfirmAction(
+				show,
+				AvnTg::GhostAction::AddReaction,
+				[=] {
+					if (const auto refreshed = owner->message(id)) {
+						sendNow(refreshed);
+					}
+				});
+			return;
+		}
 	}
-	const auto chosen = item->chosenReactions();
-	using Flag = MTPmessages_SendReaction::Flag;
-	const auto flags = (chosen.empty() ? Flag(0) : Flag::f_reaction)
-		| (addToRecent ? Flag::f_add_to_recent : Flag(0));
-	i->second = api.request(MTPmessages_SendReaction(
-		MTP_flags(flags),
-		item->history()->peer->input(),
-		MTP_int(id.msg),
-		MTP_vector<MTPReaction>(chosen | ranges::views::filter([](
-				const ReactionId &id) {
-			return !id.paid();
-		}) | ranges::views::transform(
-			ReactionToMTP
-		) | ranges::to<QVector<MTPReaction>>())
-	)).done([=](const MTPUpdates &result) {
-		_sentRequests.remove(id);
-		_owner->session().api().applyUpdates(result);
-	}).fail([=](const MTP::Error &error) {
-		_sentRequests.remove(id);
-	}).send();
+	sendNow(item);
 }
 
 void Reactions::poll(not_null<HistoryItem*> item, crl::time now) {

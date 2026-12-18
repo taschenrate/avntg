@@ -10,6 +10,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_authorizations.h"
 #include "api/api_chat_filters.h"
 #include "apiwrap.h"
+#include "avntg/avntg_cold_archive_box.h"
+#include "avntg/avntg_settings.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "base/call_delayed.h"
 #include "base/options.h"
@@ -676,6 +678,15 @@ Widget::Widget(
 
 	setupFrozenAccountBar();
 	setupTopBarSuggestions();
+	rpl::merge(
+		AvnTg::Settings::instance().coldArchiveChanged(),
+		AvnTg::Settings::instance().streamerChanged(),
+		AvnTg::Settings::instance().changes()
+	) | rpl::on_next([=] {
+		refreshColdArchiveBar();
+		updateStoriesVisibility();
+		_inner->update();
+	}, lifetime());
 #ifdef _DEBUG
 	setupTopBarSuggestionTestHotkeys();
 #endif // _DEBUG
@@ -1909,6 +1920,9 @@ void Widget::updateControlsVisibility(bool fast) {
 	if (_chatFilters) {
 		_chatFilters->setVisible(!_openedForum);
 	}
+	if (_coldArchiveBar) {
+		_coldArchiveBar->show();
+	}
 	updateCommunityOverlaysVisibility();
 	if (_openedFolder || _openedForum || _openedCommunity) {
 		_subsectionTopBar->show();
@@ -2309,8 +2323,50 @@ void Widget::changeOpenedFolder(Data::Folder *folder, anim::type animated) {
 			storiesExplicitCollapse();
 		}
 		updateFrozenAccountBar();
+		refreshColdArchiveBar();
 		updateTopBarSuggestions();
 	}, (folder != nullptr), animated);
+}
+
+void Widget::refreshColdArchiveBar() {
+	const auto &avntg = AvnTg::Settings::instance();
+	const auto need = (_openedFolder != nullptr)
+		&& !avntg.coldArchiveHidden()
+		&& !avntg.streamerMode();
+	if (need && !_coldArchiveBar) {
+		_coldArchiveBar = AvnTg::CreateColdArchivePinnedBar(this, controller());
+		_coldArchiveBar->show();
+		updateControlsGeometry();
+	} else if (!need && _coldArchiveBar) {
+		_coldArchiveBar = nullptr;
+		updateControlsGeometry();
+	}
+}
+
+void Widget::refreshSearchOnServerButton(bool shown) {
+	if (!shown) {
+		if (_searchOnServerButton) {
+			_searchOnServerButton.destroy();
+			updateControlsGeometry();
+		}
+		return;
+	}
+	if (!_searchOnServerButton) {
+		_searchOnServerButton.create(
+			this,
+			u"Доискать на сервере"_q,
+			st::dialogsLoadMoreButton,
+			st::dialogsLoadMore,
+			st::dialogsLoadMore,
+			false);
+		_searchOnServerButton->show();
+		_searchOnServerButton->addClickHandler([=] {
+			_serverSearchApprovedQuery = _searchQuery;
+			refreshSearchOnServerButton(false);
+			requestMessages(true);
+		});
+		updateControlsGeometry();
+	}
 }
 
 void Widget::storiesExplicitCollapse() {
@@ -2829,6 +2885,9 @@ void Widget::startWidthAnimation() {
 	if (_chatFilters) {
 		_chatFilters->hide();
 	}
+	if (_coldArchiveBar) {
+		_coldArchiveBar->hide();
+	}
 	updateStoriesVisibility();
 }
 
@@ -2866,6 +2925,7 @@ void Widget::updateStoriesVisibility(anim::type animated) {
 		|| (widthAnimation && _openedFolder)
 		|| _childList
 		|| _stories->empty()
+		|| AvnTg::Settings::instance().hideStories()
 		|| (pulledDown && hiddenAnimated);
 	const auto hidden = hiddenInstant || hiddenAnimated;
 	const auto changed = (_stories->toggledHidden() != hidden);
@@ -2972,6 +3032,9 @@ void Widget::startSlideAnimation(
 	}
 	if (_chatFilters) {
 		_chatFilters->hide();
+	}
+	if (_coldArchiveBar) {
+		_coldArchiveBar->hide();
 	}
 	if (_forumTopShadow) {
 		_forumTopShadow->hide();
@@ -3587,6 +3650,14 @@ void Widget::requestPublicPosts(bool fromStart) {
 }
 
 void Widget::requestMessages(bool fromStart) {
+	if (AvnTg::Settings::instance().localSearchFirst()
+		&& !_searchQuery.isEmpty()
+		&& _searchQuery != _serverSearchApprovedQuery
+		&& !searchInPeer()) {
+		refreshSearchOnServerButton(true);
+		return;
+	}
+	refreshSearchOnServerButton(false);
 	if (!_searchProcess.lastId || !_searchProcess.lastPeer) {
 		fromStart = true;
 	}
@@ -4614,7 +4685,8 @@ void Widget::updateTopBarActionsVisibility(anim::type animated) {
 		|| !session().data().stories().sourcesKnown(
 			Data::StorySourcesList::NotHidden)
 		|| !Media::Stories::CanPostStory(session().user())
-		|| Stories::AddStoryButtonHidden();
+		|| Stories::AddStoryButtonHidden()
+		|| AvnTg::Settings::instance().hideStories();
 	const auto lockWaitsForSuggestions = storyHiddenInstant
 		&& !hasStories
 		&& !_widthAnimationCache.isNull();
@@ -4791,6 +4863,7 @@ void Widget::updateControlsGeometry() {
 	putBottomButton(_updateTelegram);
 	putBottomButton(_downloadBar);
 	putBottomButton(_loadMoreChats);
+	putBottomButton(_searchOnServerButton);
 	if (_connecting) {
 		_connecting->setBottomSkip(bottomSkip);
 	}
@@ -4820,6 +4893,9 @@ void Widget::updateControlsGeometry() {
 	}
 	if (_frozenAccountBar) {
 		_frozenAccountBar->resize(barw, _frozenAccountBar->height());
+	}
+	if (_coldArchiveBar) {
+		_coldArchiveBar->resize(barw, _coldArchiveBar->height());
 	}
 	_updateScrollGeometryCached = [=] {
 		const auto frozenBarTop = expandedStoriesTop
@@ -4852,14 +4928,19 @@ void Widget::updateControlsGeometry() {
 		if (_chatFilters) {
 			_chatFilters->move(0, chatFiltersTop);
 		}
-		const auto scrollTop = chatFiltersTop
-			+ ((_chatFilters
-				&& _searchState.query.isEmpty()
-				&& !_openedForum
-				&& !_searchState.community
-				&& !searchInPeer())
-				? (_chatFilters->height() * (1. - narrowRatio))
-				: 0);
+		const auto chatFiltersHeight = (_chatFilters
+			&& _searchState.query.isEmpty()
+			&& !_openedForum
+			&& !_searchState.community
+			&& !searchInPeer())
+			? int(_chatFilters->height() * (1. - narrowRatio))
+			: 0;
+		const auto coldArchiveTop = chatFiltersTop + chatFiltersHeight;
+		if (_coldArchiveBar) {
+			_coldArchiveBar->move(0, coldArchiveTop);
+		}
+		const auto scrollTop = coldArchiveTop
+			+ (_coldArchiveBar ? _coldArchiveBar->height() : 0);
 		const auto tabsSkip = (_suggestions && _suggestions->tabsOnly())
 			? _suggestions->tabsHeight()
 			: 0;
@@ -5189,6 +5270,8 @@ bool Widget::cancelSearch(CancelSearchOptions options) {
 			|| !updatedState.tags.empty());
 	if (clearingQuery) {
 		updatedState.query = QString();
+		_serverSearchApprovedQuery.clear();
+		refreshSearchOnServerButton(false);
 	}
 	if (clearingInChat) {
 		if (options.jumpBackToSearchedChat

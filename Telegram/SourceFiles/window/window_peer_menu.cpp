@@ -16,6 +16,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_todo_lists.h"
 #include "api/api_updates.h"
 #include "apiwrap.h"
+#include "avntg/avntg_cold_archive_box.h"
+#include "avntg/avntg_ghost.h"
+#include "avntg/avntg_settings.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "base/call_delayed.h"
 #include "base/options.h"
@@ -757,16 +760,26 @@ void Filler::addToggleUnreadMark() {
 			return;
 		}
 		if (unread) {
-			const auto channel = peer ? peer->asChannel() : nullptr;
-			const auto info = (channel && channel->isCommunity())
-				? channel->communityInfo()
-				: nullptr;
-			if (info) {
-				// Mark every chat inside the community as read.
-				MarkAsReadMenu::MarkAsReadChatList(info->chatsList());
-			} else {
-				MarkAsReadMenu::MarkAsReadThread(thread);
-			}
+			const auto runMark = [=, weakThread = weak] {
+				const auto t = weakThread.get();
+				if (!t) {
+					return;
+				}
+				const AvnTg::Ghost::ScopedReadBypass bypass;
+				const auto channel = peer ? peer->asChannel() : nullptr;
+				const auto info = (channel && channel->isCommunity())
+					? channel->communityInfo()
+					: nullptr;
+				if (info) {
+					MarkAsReadMenu::MarkAsReadChatList(info->chatsList());
+				} else {
+					MarkAsReadMenu::MarkAsReadThread(t);
+				}
+			};
+			AvnTg::Ghost::ConfirmAction(
+				_controller->uiShow(),
+				AvnTg::GhostAction::MarkRead,
+				runMark);
 		} else if (const auto sublist = thread->asSublist()) {
 			peer->owner().histories().changeSublistUnreadMark(sublist, true);
 		} else if (history) {
@@ -893,6 +906,16 @@ void Filler::addToggleArchive() {
 		Data::HistoryUpdate::Flag::Folder
 	) | rpl::map(label);
 	SetActionText(archiveAction, std::move(actionText));
+
+	const auto isFrozen = AvnTg::Settings::instance().isPeerFrozen(peer->id.value);
+	_addAction(
+		isFrozen
+			? u"Разморозить из Суб-архива"_q
+			: u"Заморозить в Суб-архив"_q,
+		[=, show = _controller->uiShow()] {
+			AvnTg::ToggleHistoryFrozen(show, history, !isFrozen);
+		},
+		isFrozen ? &st::menuIconUnarchive : &st::menuIconArchive);
 }
 
 void Filler::addClearHistory() {

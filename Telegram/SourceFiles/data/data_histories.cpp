@@ -9,6 +9,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_text_entities.h"
 #include "apiwrap.h"
+#include "avntg/avntg_ghost.h"
+#include "avntg/avntg_settings.h"
 #include "base/random.h"
 #include "base/unixtime.h"
 #include "core/application.h"
@@ -262,6 +264,12 @@ void Histories::readInboxTill(
 		MsgId tillId,
 		bool force) {
 	Expects(IsServerMsgId(tillId) || (!tillId && !force));
+
+	if (AvnTg::Ghost::ShouldSuppressAutoRead()
+		|| AvnTg::Settings::instance().isPeerEffectivelyFrozen(
+			history->peer->id.value)) {
+		return;
+	}
 
 	DEBUG_LOG(("Reading: readInboxTill %1, force %2."
 		).arg(tillId.bare

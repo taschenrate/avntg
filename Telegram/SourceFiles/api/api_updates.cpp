@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_updates.h"
 
 #include "api/api_ai_compose_styles.h"
+#include "avntg/avntg_ghost.h"
 #include "api/api_authorizations.h"
 #include "api/api_chat_participants.h"
 #include "api/api_global_privacy.h"
@@ -1086,6 +1087,9 @@ void Updates::updateOnline(crl::time lastNonIdleTime, bool gotOtherOffline) {
 
 	const auto &config = _session->serverConfig();
 	bool isOnline = Core::App().hasActiveWindow(&session());
+	if (AvnTg::Ghost::ShouldSuppressOnline()) {
+		isOnline = false;
+	}
 	int updateIn = config.onlineUpdatePeriod;
 	Assert(updateIn >= 0);
 	if (isOnline) {

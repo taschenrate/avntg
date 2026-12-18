@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "dialogs/ui/dialogs_layout.h"
 
+#include "avntg/avntg_settings.h"
 #include "base/options.h"
 #include "core/ui_integration.h"
 #include "data/stickers/data_custom_emoji.h"
@@ -473,6 +474,14 @@ void PaintRow(
 		draft = nullptr;
 	}
 
+	const auto &avntg = AvnTg::Settings::instance();
+	const auto isFrozen = from && avntg.isPeerFrozen(from->id.value);
+	const auto maskPreview = avntg.streamerMode() && !context.active;
+	const auto maskName = avntg.streamerMode() && !avntg.streamerShowNicknames();
+	if (isFrozen || maskPreview) {
+		badgesState = BadgesState();
+	}
+
 	const auto history = entry->asHistory();
 	const auto thread = entry->asThread();
 	const auto sublist = entry->asSublist();
@@ -655,6 +664,25 @@ void PaintRow(
 			availableWidth,
 			st::dialogsTextFont->height);
 		PaintCommunityEntryText(p, info, context, rect);
+	} else if (isFrozen || maskPreview) {
+		if (!promoted && (thread || sublist || hintDateShown)) {
+			PaintDialogDate(p, entry, fakeRow, date, rectForName, context);
+		}
+		p.setFont(st::dialogsTextFont);
+		p.setPen(context.active
+			? st::dialogsTextFgActive
+			: context.selected
+			? st::dialogsTextFgOver
+			: st::dialogsTextFg);
+		const auto maskText = isFrozen
+			? u"Чат заморожен — откройте для обновления"_q
+			: u"Скрыто (Режим стримера)"_q;
+		Ui::DrawTextLeft(
+			p,
+			nameleft,
+			texttop,
+			context.width,
+			st::dialogsTextFont->elided(maskText, namewidth));
 	} else if (promoted && !history->topPromotionMessage().isEmpty()) {
 		auto availableWidth = namewidth;
 		p.setFont(st::dialogsTextFont);
@@ -988,22 +1016,63 @@ void PaintRow(
 			: context.selected
 			? st::dialogsNameFgOver
 			: st::dialogsNameFg);
-		rowName.draw(p, {
-			.position = rectForName.topLeft(),
-			.availableWidth = rectForName.width(),
-			.elisionLines = 1,
-		});
+		auto nameW = 0;
+		auto drawnUsernameWidth = 0;
+		if (maskName) {
+			const auto masked = u"Чат"_q;
+			nameW = std::min(st::semiboldFont->width(masked), rectForName.width());
+			Ui::DrawTextLeft(
+				p,
+				rectForName.left(),
+				rectForName.top(),
+				context.width,
+				st::semiboldFont->elided(masked, rectForName.width()));
+		} else {
+			rowName.draw(p, {
+				.position = rectForName.topLeft(),
+				.availableWidth = rectForName.width(),
+				.elisionLines = 1,
+			});
+			nameW = std::min(
+				rowName.maxWidth(),
+				rectForName.width());
+			if (avntg.showInlineUsername()
+				&& !avntg.streamerMode()
+				&& !from->username().isEmpty()) {
+				const auto inlineUsername = u" @"_q + from->username();
+				const auto availForUser = rectForName.width() - nameW - 4;
+				if (availForUser > st::dialogsDateFont->width(u" @a"_q)) {
+					const auto elidedUser = st::dialogsDateFont->elided(
+						inlineUsername,
+						availForUser);
+					drawnUsernameWidth = st::dialogsDateFont->width(elidedUser) + 2;
+					p.setFont(st::dialogsDateFont);
+					p.setPen(context.active
+						? st::dialogsDateFgActive
+						: context.selected
+						? st::dialogsDateFgOver
+						: st::dialogsDateFg);
+					Ui::DrawTextLeft(
+						p,
+						rectForName.left() + nameW + badgeWidth + 2,
+						rectForName.top()
+							+ st::semiboldFont->ascent
+							- st::dialogsDateFont->ascent,
+						context.width,
+						elidedUser);
+					p.setFont(st::semiboldFont);
+				}
+			}
+		}
 		if (drawMuteIcon) {
 			const auto &muteIcon = ThreeStateIcon(
 				st::dialogsMuteIcon,
 				context.active,
 				context.selected);
-			const auto nameW = std::min(
-				rowName.maxWidth(),
-				rectForName.width());
 			const auto muteLeft = rectForName.left()
 				+ nameW
 				+ badgeWidth
+				+ drawnUsernameWidth
 				+ st::dialogsMuteIconSkip;
 			const auto muteTop = rectForName.top()
 				+ (st::semiboldFont->height - muteIcon.height()) / 2;

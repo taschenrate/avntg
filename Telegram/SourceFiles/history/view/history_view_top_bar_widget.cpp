@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_chat_participants.h"
 #include "apiwrap.h"
+#include "avntg/avntg_settings.h"
 #include "base/call_delayed.h"
 #include "base/unixtime.h"
 #include "boxes/add_contact_box.h"
@@ -97,7 +98,17 @@ QString TopBarNameText(
 			return tr::lng_hidden_author_messages(tr::now);
 		}
 	}
-	return peer->topBarNameText();
+	const auto &avntg = AvnTg::Settings::instance();
+	if (avntg.streamerMode() && !avntg.streamerShowNicknames()) {
+		return u"Чат"_q;
+	}
+	auto baseName = peer->topBarNameText();
+	if (avntg.showInlineUsername()
+		&& !avntg.streamerMode()
+		&& !peer->username().isEmpty()) {
+		baseName += u" @"_q + peer->username();
+	}
+	return baseName;
 }
 
 } // namespace

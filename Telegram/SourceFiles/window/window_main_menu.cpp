@@ -9,6 +9,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_news_feed.h"
 #include "apiwrap.h"
+#include "avntg/avntg_ghost.h"
+#include "avntg/avntg_settings.h"
+#include "avntg/settings_avntg.h"
 #include "base/event_filter.h"
 #include "base/qt_signal_producer.h"
 #include "boxes/about_box.h"
@@ -853,6 +856,46 @@ void MainMenu::setupMenu() {
 			_nightThemeSwitches.fire_copy(*darkMode);
 		}
 	}, _nightThemeToggle->lifetime());
+
+	const auto streamerBtn = addAction(
+		rpl::single(u"Режим стримера"_q),
+		{ &st::menuIconStealth }
+	)->toggleOn(
+		rpl::single(rpl::empty) | rpl::then(
+			AvnTg::Settings::instance().streamerChanged()
+		) | rpl::map([] {
+			return AvnTg::Settings::instance().streamerMode();
+		}) | rpl::distinct_until_changed());
+	streamerBtn->toggledChanges(
+	) | rpl::filter([=](bool value) {
+		return value != AvnTg::Settings::instance().streamerMode();
+	}) | rpl::on_next([=](bool value) {
+		AvnTg::Settings::instance().setStreamerMode(value);
+	}, streamerBtn->lifetime());
+
+	const auto ghostBtn = addAction(
+		rpl::single(u"Режим призрака"_q),
+		{ &st::menuIconLock }
+	)->toggleOn(
+		rpl::single(rpl::empty) | rpl::then(
+			AvnTg::Settings::instance().ghostChanged()
+		) | rpl::map([] {
+			return AvnTg::Settings::instance().ghostMode();
+		}) | rpl::distinct_until_changed());
+	ghostBtn->toggledChanges(
+	) | rpl::filter([=](bool value) {
+		return value != AvnTg::Settings::instance().ghostMode();
+	}) | rpl::on_next([=](bool value) {
+		AvnTg::Settings::instance().setGhostMode(value);
+		AvnTg::Ghost::ResetSessionWarnings();
+	}, ghostBtn->lifetime());
+
+	addAction(
+		rpl::single(u"Настройки AvnTG"_q),
+		{ &st::menuIconManage }
+	)->setClickedCallback([=] {
+		controller->showSettings(Settings::AvnTgId());
+	});
 }
 
 void MainMenu::resizeEvent(QResizeEvent *e) {

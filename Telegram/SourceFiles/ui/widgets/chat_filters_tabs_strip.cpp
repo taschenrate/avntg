@@ -8,6 +8,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/chat_filters_tabs_strip.h"
 
 #include "api/api_chat_filters_remove_manager.h"
+#include "avntg/avntg_logic.h"
+#include "avntg/settings_avntg.h"
 #include "boxes/filters/edit_filter_box.h"
 #include "boxes/choose_filter_box.h"
 #include "boxes/premium_limits_box.h"
@@ -84,7 +86,17 @@ void ShowMenu(
 	const auto addAction = Ui::Menu::CreateAddActionCallback(
 		state->menu.get());
 
-	if (id) {
+	if (AvnTg::IsLocalAutoFilterId(id)) {
+		addAction(
+			u"Настройки AvnTG"_q,
+			[=] { controller->showSettings(Settings::AvnTgId()); },
+			&st::menuIconManage);
+		MarkAsReadMenu::AddChatListAction(
+			controller,
+			MarkAsReadMenu::ChatListKind::Folder,
+			[=] { return session->data().chatsFilters().chatsList(id); },
+			addAction);
+	} else if (id) {
 		addAction(
 			tr::lng_filters_context_edit(tr::now),
 			[=] { EditExistingFilter(controller, id); },
@@ -391,14 +403,22 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 		state->titleIconsLifetime.destroy();
 		auto titles = std::vector<TextWithEntities>();
 		auto icons = std::vector<ChatsFiltersTabs::SectionIcon>();
+		auto iconOnly = std::vector<bool>();
 		titles.reserve(list.size());
 		icons.reserve(list.size());
+		iconOnly.reserve(list.size());
 		const auto refreshIcons = [=] {
 			state->titleIconResolved.fire({});
 		};
 		const auto allChats = tr::lng_filters_all_short(tr::now);
 		using Data::ForceCustomEmojiStatic;
+		auto avntgCount = 0;
 		for (const auto &filter : list) {
+			if (AvnTg::IsLocalAutoFilterId(filter.id())) {
+				++avntgCount;
+			}
+			const auto isSectionIconOnly = AvnTg::IsIconOnlyAutoFilterId(filter.id());
+			iconOnly.push_back(isSectionIconOnly);
 			auto title = filter.title();
 			const auto titleIcon = (withIcons && filter.id())
 				? ResolveFilterTitleIcon(
@@ -434,6 +454,7 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 				std::move(titles),
 				context,
 				paused);
+		slider->setIconOnlySections(std::move(iconOnly));
 		slider->setSectionIcons(std::move(icons));
 		if (!sectionsChanged) {
 			return;
@@ -443,6 +464,7 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 		{
 			const auto reorderAll = session->user()->isPremium();
 			const auto maxLimit = (reorderAll ? 1 : 0)
+				+ avntgCount
 				+ Data::PremiumLimits(session).dialogFiltersCurrent();
 			const auto premiumFrom = (reorderAll ? 0 : 1) + maxLimit;
 			slider->setLockedFrom((premiumFrom >= list.size())

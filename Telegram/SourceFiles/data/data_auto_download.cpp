@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_auto_download.h"
 
+#include "avntg/avntg_settings.h"
 #include "data/data_document.h"
 #include "data/data_peer.h"
 #include "data/data_photo.h"
@@ -103,7 +104,7 @@ void SetDefaultsForSource(Full &data, Source source) {
 		? 0
 		: kDefaultMaxSize;
 	data.setBytesLimit(source, Type::File, channelsFileLimit);
-	data.setBytesLimit(source, Type::AutoPlayVideo, kDefaultAutoPlaySize);
+	data.setBytesLimit(source, Type::AutoPlayVideo, 0);
 	data.setBytesLimit(source, Type::Music, channelsFileLimit);
 }
 
@@ -372,6 +373,9 @@ bool Should(
 		const Full &data,
 		not_null<PeerData*> peer,
 		not_null<DocumentData*> document) {
+	if (AvnTg::Settings::instance().isPeerEffectivelyFrozen(peer->id.value)) {
+		return false;
+	}
 	if (document->sticker()) {
 		return true;
 	}
@@ -411,6 +415,9 @@ bool Should(
 		const Full &data,
 		not_null<PeerData*> peer,
 		not_null<PhotoData*> photo) {
+	if (AvnTg::Settings::instance().isPeerEffectivelyFrozen(peer->id.value)) {
+		return false;
+	}
 	const auto override = data.peerOverride(peer->id);
 	if (override == Override::ForceDeny) {
 		return false;
@@ -431,6 +438,13 @@ bool ShouldAutoPlay(
 		const Full &data,
 		not_null<PeerData*> peer,
 		not_null<DocumentData*> document) {
+	const auto &avntg = AvnTg::Settings::instance();
+	if (avntg.isPeerEffectivelyFrozen(peer->id.value) || avntg.streamerMode()) {
+		return false;
+	}
+	if (document->isVideoFile() && !avntg.videoAutoPlay()) {
+		return false;
+	}
 	if (document->sticker()) {
 		return true;
 	}
@@ -454,6 +468,10 @@ bool ShouldAutoPlay(
 		const Full &data,
 		not_null<PeerData*> peer,
 		not_null<PhotoData*> photo) {
+	const auto &avntg = AvnTg::Settings::instance();
+	if (avntg.isPeerEffectivelyFrozen(peer->id.value) || avntg.streamerMode()) {
+		return false;
+	}
 	if (!photo->hasVideo()) {
 		return false;
 	}

@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include "chat_helpers/field_characters_count_manager.h"
+#include "avntg/avntg_ai_card.h"
 #include "chat_helpers/rich_paste_toast.h"
 #include "data/data_report.h"
 #include "history/view/controls/history_view_bot_menu_button.h"
@@ -996,6 +997,7 @@ private:
 	std::shared_ptr<Ui::ChatStyle> _fieldChatStyle;
 	bool _cmdStartShown = false;
 	object_ptr<Ui::InputField> _field;
+	base::unique_qptr<AvnTg::AiAssistantCard> _avntgAiCard;
 	std::unique_ptr<HistoryView::Controls::RichDraftPreview> _richDraftPreview;
 	const std::unique_ptr<HistoryView::Controls::ComposeAiRewrite> _aiRewrite;
 	base::unique_qptr<Ui::RpWidget> _fieldDisabled;

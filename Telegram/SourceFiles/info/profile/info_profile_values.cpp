@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_chat_participants.h"
 #include "apiwrap.h"
+#include "avntg/avntg_settings.h"
 #include "chat_helpers/stickers_emoji_pack.h"
 #include "core/application.h"
 #include "core/click_handler_types.h"
@@ -127,10 +128,14 @@ rpl::producer<int32> ColorIdValue(not_null<Data::ForumTopic*> topic) {
 rpl::producer<TextWithEntities> PhoneValue(not_null<UserData*> user) {
 	return rpl::merge(
 		Countries::Instance().updated(),
+		AvnTg::Settings::instance().streamerChanged(),
 		user->session().changes().peerFlagsValue(
 			user,
 			UpdateFlag::PhoneNumber) | rpl::to_empty
 	) | rpl::map([=] {
+		if (AvnTg::Settings::instance().streamerMode()) {
+			return tr::marked(u"Скрыто (Режим стримера)"_q);
+		}
 		return tr::marked(Ui::FormatPhone(user->phone()));
 	});
 }
@@ -187,13 +192,17 @@ void CopyPhoneToClipboard(rpl::producer<TextWithEntities> phone) {
 rpl::producer<TextWithEntities> UsernameValue(
 		not_null<PeerData*> peer,
 		bool primary) {
-	return (primary
-		? PlainPrimaryUsernameValue(peer)
-		: (PlainUsernameValue(peer) | rpl::type_erased)
-	) | rpl::map([](QString &&username) {
-		return username.isEmpty()
-			? tr::marked()
-			: tr::marked('@' + username);
+	return rpl::combine(
+		(primary
+			? PlainPrimaryUsernameValue(peer)
+			: (PlainUsernameValue(peer) | rpl::type_erased)),
+		rpl::single(rpl::empty) | rpl::then(
+			AvnTg::Settings::instance().streamerChanged())
+	) | rpl::map([](const QString &username, rpl::empty_value) {
+		if (AvnTg::Settings::instance().streamerMode() || username.isEmpty()) {
+			return tr::marked();
+		}
+		return tr::marked('@' + username);
 	});
 }
 

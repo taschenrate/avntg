@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_premium.h"
 #include "api/api_sensitive_content.h"
 #include "apiwrap.h"
+#include "avntg/settings_avntg.h"
 #include "base/platform/base_platform_info.h"
 #include "base/call_delayed.h"
 #include "boxes/keys_legend.h"
@@ -436,6 +437,13 @@ void BuildSectionButtons(SectionBuilder &builder) {
 		.targetSection = AdvancedId(),
 		.icon = { &st::menuIconManage },
 		.keywords = { u"performance"_q, u"proxy"_q, u"experimental"_q },
+	});
+
+	builder.addSectionButton({
+		.title = rpl::single(u"Настройки AvnTG"_q),
+		.targetSection = AvnTgId(),
+		.icon = { &st::menuIconManage },
+		.keywords = { u"avntg"_q, u"ghost"_q, u"streamer"_q, u"ai"_q, u"archive"_q },
 	});
 
 	builder.addSectionButton({

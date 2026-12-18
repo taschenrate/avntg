@@ -1,0 +1,132 @@
+/*
+This file is part of Telegram Desktop,
+the official desktop application for the Telegram messaging service.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+#include "avntg/avntg_logic.h"
+
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
+namespace {
+
+int gPassed = 0;
+int gFailed = 0;
+
+void Expect(bool cond, const char *name) {
+	if (cond) {
+		++gPassed;
+	} else {
+		++gFailed;
+		std::cerr << "[FAIL] " << name << '\n';
+	}
+}
+
+} // namespace
+
+int main() {
+	using namespace AvnTg;
+
+	// 1. Auto-folders & icon-only rules
+	Expect(IsLocalAutoFilterId(kPeopleFilterId), "people id is local");
+	Expect(IsLocalAutoFilterId(kChatsFilterId), "chats id is local");
+	Expect(IsLocalAutoFilterId(kChannelsFilterId), "channels id is local");
+	Expect(!IsLocalAutoFilterId(0), "all chats id is not local");
+	Expect(!IsLocalAutoFilterId(2), "server filter id is not local");
+
+	Expect(IsIconOnlyAutoFilterId(kPeopleFilterId), "people folder is icon-only");
+	Expect(IsIconOnlyAutoFilterId(kChatsFilterId), "chats folder is icon-only");
+	Expect(!IsIconOnlyAutoFilterId(kChannelsFilterId), "channels folder shows text");
+
+	// People strictly without bots
+	Expect(MatchesAutoFilter(kPeopleFilterId, PeerKind::PrivateUser, false, false), "people includes private user");
+	Expect(!MatchesAutoFilter(kPeopleFilterId, PeerKind::Bot, false, false), "people excludes bots");
+	Expect(!MatchesAutoFilter(kPeopleFilterId, PeerKind::BasicGroup, false, false), "people excludes basic groups");
+	Expect(!MatchesAutoFilter(kPeopleFilterId, PeerKind::Supergroup, false, false), "people excludes supergroups");
+	Expect(!MatchesAutoFilter(kPeopleFilterId, PeerKind::Channel, false, false), "people excludes channels");
+	Expect(!MatchesAutoFilter(kPeopleFilterId, PeerKind::PrivateUser, true, false), "people excludes archived");
+	Expect(!MatchesAutoFilter(kPeopleFilterId, PeerKind::PrivateUser, false, true), "people excludes frozen");
+
+	// Chats strictly groups + supergroups, no channels
+	Expect(MatchesAutoFilter(kChatsFilterId, PeerKind::BasicGroup, false, false), "chats includes basic group");
+	Expect(MatchesAutoFilter(kChatsFilterId, PeerKind::Supergroup, false, false), "chats includes supergroup");
+	Expect(!MatchesAutoFilter(kChatsFilterId, PeerKind::Channel, false, false), "chats excludes channels");
+	Expect(!MatchesAutoFilter(kChatsFilterId, PeerKind::PrivateUser, false, false), "chats excludes private");
+	Expect(!MatchesAutoFilter(kChatsFilterId, PeerKind::Supergroup, true, false), "chats excludes archived");
+	Expect(!MatchesAutoFilter(kChatsFilterId, PeerKind::Supergroup, false, true), "chats excludes frozen");
+
+	// Channels strictly channels
+	Expect(MatchesAutoFilter(kChannelsFilterId, PeerKind::Channel, false, false), "channels includes channel");
+	Expect(!MatchesAutoFilter(kChannelsFilterId, PeerKind::Supergroup, false, false), "channels excludes supergroup");
+
+	// 2. Smart filter (min 2 real words, skip urls/numbers/emojis, skip unchanged)
+	Expect(!ShouldRunSmartFilter("", "", "punctuation", "dev"), "smart filter skips empty");
+	Expect(!ShouldRunSmartFilter("привет", "", "punctuation", ""), "smart filter skips < 2 words");
+	Expect(!ShouldRunSmartFilter("12345 67890", "", "punctuation", ""), "smart filter skips pure digits");
+	Expect(!ShouldRunSmartFilter("https://t.me/test @user", "", "punctuation", ""), "smart filter skips links and handles");
+	Expect(!ShouldRunSmartFilter("\xF0\x9F\x98\x80 \xF0\x9F\x94\xA5", "", "punctuation", ""), "smart filter skips pure emojis");
+	Expect(ShouldRunSmartFilter("привет мир", "", "punctuation", ""), "smart filter accepts 2 Russian words");
+	Expect(!ShouldRunSmartFilter("привет мир", "привет мир", "punctuation", "punctuation"), "smart filter skips unchanged draft+theme");
+	Expect(ShouldRunSmartFilter("привет мир", "привет мир", "dev", "punctuation"), "smart filter reruns on theme change");
+
+	// 3. Punctuation trailing period stripping & auto-dot on send
+	Expect(StripTrailingSinglePeriod("Привет мир.") == "Привет мир", "strip single trailing period");
+	Expect(StripTrailingSinglePeriod("Привет мир... ") == "Привет мир...", "preserve ellipsis");
+	Expect(StripTrailingSinglePeriod("Привет мир?") == "Привет мир?", "preserve question mark");
+	Expect(StripTrailingSinglePeriod("Привет мир!") == "Привет мир!", "preserve exclamation mark");
+
+	Expect(ApplyAutoDotOnSend("Привет мир") == "Привет мир.", "auto-dot appends period");
+	Expect(ApplyAutoDotOnSend("Привет мир.") == "Привет мир.", "auto-dot preserves period");
+	Expect(ApplyAutoDotOnSend("Привет мир!") == "Привет мир!", "auto-dot preserves bang");
+	Expect(ApplyAutoDotOnSend("Привет мир?") == "Привет мир?", "auto-dot preserves question");
+	Expect(ApplyAutoDotOnSend("Привет мир\xE2\x80\xA6") == "Привет мир\xE2\x80\xA6", "auto-dot preserves unicode ellipsis");
+	Expect(ApplyAutoDotOnSend("Вариант:") == "Вариант:", "auto-dot preserves colon");
+	Expect(ApplyAutoDotOnSend("Хорошо)") == "Хорошо)", "auto-dot preserves closing paren");
+	Expect(ApplyAutoDotOnSend("Грустно(") == "Грустно(", "auto-dot preserves opening paren");
+	Expect(ApplyAutoDotOnSend("   ") == "", "auto-dot returns empty on whitespace");
+
+	// 4. Ghost Mode explicit reveal warnings
+	const auto sendWarn = DescribeGhostReveal(GhostAction::SendMessage);
+	Expect(sendWarn.body.find("в сети") != std::string::npos, "send warning mentions what stays hidden");
+	Expect(!sendWarn.confirmLabel.empty(), "send warning has confirm button");
+	Expect(!DescribeGhostReveal(GhostAction::MarkRead).title.empty(), "mark read warning populated");
+	Expect(!DescribeGhostReveal(GhostAction::AddReaction).title.empty(), "reaction warning populated");
+
+	// 5. Streamer Mode visibility (shows messages + nicknames by default, hides confidential info)
+	const StreamerPolicy streamerDefault{ true, true, true };
+	Expect(CanShowActiveChatMessages(streamerDefault), "streamer allows messages when toggled on");
+	Expect(CanShowOtherChatName(streamerDefault, true), "streamer allows nicknames when toggled on");
+	Expect(!CanShowInlineUsername(streamerDefault), "streamer hides inline usernames");
+	Expect(!CanShowPhoneOrProfileSecrets(streamerDefault), "streamer hides phone/secrets");
+	Expect(!CanShowOtherChatPreview(streamerDefault, false), "streamer hides other chat previews");
+	Expect(!CanShowArchiveOrColdArchive(streamerDefault), "streamer hides Archive and Cold Archive");
+	Expect(!CanAutoPlayMedia(streamerDefault), "streamer blocks autoplay media");
+	Expect(!CanExportSecrets(streamerDefault), "streamer blocks secret export");
+
+	const StreamerPolicy streamerHideNicks{ true, true, false };
+	Expect(!CanShowOtherChatName(streamerHideNicks, true), "streamer hides nicknames when toggled off");
+
+	// 6. Export safety evaluation
+	const auto blocked = EvaluateConfigExport(true, streamerDefault);
+	Expect(!blocked.allowed, "secret export blocked in streamer mode");
+	const auto cleanExport = EvaluateConfigExport(false, streamerDefault);
+	Expect(cleanExport.allowed && !cleanExport.includeSecrets, "sanitized export allowed without secrets");
+
+	// 7. PIN verification (empty = unlocked by default)
+	Expect(VerifyColdArchivePin("", ""), "empty stored hash stays unlocked");
+	const auto hash = HashColdArchivePin("2580");
+	Expect(!hash.empty() && hash != "2580", "PIN hash is non-plaintext");
+	Expect(VerifyColdArchivePin("2580", hash), "correct PIN verifies");
+	Expect(!VerifyColdArchivePin("0000", hash), "wrong PIN fails");
+
+	// 8. 4 AI themes present with Punctuation stripping trailing period
+	const auto themes = DefaultAiThemes();
+	Expect(themes.size() == 4, "exactly 4 default AI themes");
+	Expect(themes[0].id == "punctuation" && themes[0].stripTrailingPeriod, "first theme is punctuation without trailing dot");
+
+	std::cout << "AvnTg logic tests: " << gPassed << " passed, " << gFailed << " failed.\n";
+	return gFailed == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+}

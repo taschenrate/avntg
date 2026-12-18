@@ -258,6 +258,21 @@ PRIVATE
     api/api_statistics_sender.h
     api/api_stickers_creator.cpp
     api/api_stickers_creator.h
+
+    avntg/avntg_ai_card.cpp
+    avntg/avntg_ai_card.h
+    avntg/avntg_ai_client.cpp
+    avntg/avntg_ai_client.h
+    avntg/avntg_cold_archive_box.cpp
+    avntg/avntg_cold_archive_box.h
+    avntg/avntg_ghost.cpp
+    avntg/avntg_ghost.h
+    avntg/avntg_logic.cpp
+    avntg/avntg_logic.h
+    avntg/avntg_settings.cpp
+    avntg/avntg_settings.h
+    avntg/settings_avntg.cpp
+    avntg/settings_avntg.h
     api/api_stories.cpp
     api/api_stories.h
     api/api_suggest_post.cpp

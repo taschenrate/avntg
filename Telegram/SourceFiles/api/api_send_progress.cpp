@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_send_progress.h"
 
 #include "apiwrap.h"
+#include "avntg/avntg_ghost.h"
 #include "base/unixtime.h"
 #include "data/data_peer.h"
 #include "data/data_peer_values.h"
@@ -152,6 +153,9 @@ void SendProgressManager::send(const Key &key, int progress) {
 }
 
 bool SendProgressManager::skipRequest(const Key &key) const {
+	if (AvnTg::Ghost::ShouldSuppressTyping()) {
+		return true;
+	}
 	const auto user = key.history->peer->asUser();
 	if (!user) {
 		return false;

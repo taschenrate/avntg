@@ -1,0 +1,176 @@
+/*
+This file is part of Telegram Desktop,
+the official desktop application for the Telegram messaging service.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+#pragma once
+
+#include "avntg/avntg_logic.h"
+#include "base/flat_set.h"
+#include "rpl/event_stream.h"
+#include "rpl/producer.h"
+
+#include <QtCore/QString>
+
+#include <vector>
+
+namespace AvnTg {
+
+class Settings final {
+public:
+	[[nodiscard]] static Settings &instance();
+
+	void load();
+	void save() const;
+
+	[[nodiscard]] bool showChannelsFolder() const;
+	void setShowChannelsFolder(bool value);
+
+	[[nodiscard]] bool showInlineUsername() const;
+	void setShowInlineUsername(bool value);
+
+	[[nodiscard]] bool hideStories() const;
+	void setHideStories(bool value);
+
+	[[nodiscard]] bool localSearchFirst() const;
+	void setLocalSearchFirst(bool value);
+
+	[[nodiscard]] bool videoAutoPlay() const;
+	void setVideoAutoPlay(bool value);
+
+	[[nodiscard]] bool ghostMode() const;
+	void setGhostMode(bool value);
+
+	[[nodiscard]] bool ghostHideOnline() const;
+	void setGhostHideOnline(bool value);
+
+	[[nodiscard]] bool ghostHideRead() const;
+	void setGhostHideRead(bool value);
+
+	[[nodiscard]] bool ghostHideTyping() const;
+	void setGhostHideTyping(bool value);
+
+	[[nodiscard]] bool ghostWarnBeforeReveal() const;
+	void setGhostWarnBeforeReveal(bool value);
+
+	[[nodiscard]] bool streamerMode() const;
+	void setStreamerMode(bool value);
+
+	[[nodiscard]] bool streamerShowMessages() const;
+	void setStreamerShowMessages(bool value);
+
+	[[nodiscard]] bool streamerShowNicknames() const;
+	void setStreamerShowNicknames(bool value);
+
+	[[nodiscard]] StreamerPolicy streamerPolicy() const;
+
+	[[nodiscard]] bool coldArchiveHidden() const;
+	void setColdArchiveHidden(bool value);
+
+	[[nodiscard]] QString coldArchivePinHash() const;
+	void setColdArchivePin(const QString &pin);
+	void clearColdArchivePin();
+
+	[[nodiscard]] const base::flat_set<uint64> &frozenPeers() const;
+	[[nodiscard]] bool isPeerFrozen(uint64 peerId) const;
+	[[nodiscard]] bool isPeerEffectivelyFrozen(uint64 peerId) const;
+	void freezePeer(uint64 peerId);
+	void unfreezePeer(uint64 peerId);
+
+	[[nodiscard]] uint64 activeOpenedFrozenPeer() const;
+	void setActiveOpenedFrozenPeer(uint64 peerId);
+
+	[[nodiscard]] bool aiEnabled() const;
+	void setAiEnabled(bool value);
+
+	[[nodiscard]] QString aiProvider() const;
+	void setAiProvider(const QString &provider);
+
+	[[nodiscard]] QString aiEndpoint() const;
+	void setAiEndpoint(const QString &endpoint);
+
+	[[nodiscard]] QString aiModel() const;
+	void setAiModel(const QString &model);
+
+	[[nodiscard]] QString aiApiKey() const;
+	void setAiApiKey(const QString &apiKey);
+
+	[[nodiscard]] int aiDebounceMs() const;
+	void setAiDebounceMs(int ms);
+
+	[[nodiscard]] bool aiAutoDotOnSend() const;
+	void setAiAutoDotOnSend(bool value);
+
+	[[nodiscard]] QString aiActiveThemeId() const;
+	void setAiActiveThemeId(const QString &themeId);
+
+	[[nodiscard]] const std::vector<AiTheme> &aiThemes() const;
+	void setAiThemePrompt(const QString &themeId, const QString &prompt);
+
+	[[nodiscard]] bool exportConfigToFile(
+		const QString &path,
+		bool includeSecrets,
+		QString *errorOut) const;
+	[[nodiscard]] bool importConfigFromFile(
+		const QString &path,
+		QString *errorOut);
+
+	[[nodiscard]] rpl::producer<> changes() const;
+	[[nodiscard]] rpl::producer<> filtersChanged() const;
+	[[nodiscard]] rpl::producer<> streamerChanged() const;
+	[[nodiscard]] rpl::producer<> coldArchiveChanged() const;
+	[[nodiscard]] rpl::producer<> ghostChanged() const;
+	[[nodiscard]] rpl::producer<> aiChanged() const;
+
+private:
+	Settings();
+	[[nodiscard]] QString configFilePath() const;
+	[[nodiscard]] QString secretFilePath() const;
+	void loadApiKey();
+	void saveApiKey() const;
+	void notifyAll();
+
+	bool _loaded = false;
+	bool _showChannelsFolder = false;
+	bool _showInlineUsername = true;
+	bool _hideStories = true;
+	bool _localSearchFirst = true;
+	bool _videoAutoPlay = false;
+
+	bool _ghostMode = false;
+	bool _ghostHideOnline = true;
+	bool _ghostHideRead = true;
+	bool _ghostHideTyping = true;
+	bool _ghostWarnBeforeReveal = true;
+
+	bool _streamerMode = false;
+	bool _streamerShowMessages = true;
+	bool _streamerShowNicknames = true;
+
+	bool _coldArchiveHidden = false;
+	QString _coldArchivePinHash;
+	base::flat_set<uint64> _frozenPeers;
+	uint64 _activeOpenedFrozenPeer = 0;
+
+	bool _aiEnabled = true;
+	QString _aiProvider = u"gemini"_q;
+	QString _aiEndpoint;
+	QString _aiModel = u"gemini-2.0-flash"_q;
+	QString _aiApiKey;
+	int _aiDebounceMs = 500;
+	bool _aiAutoDotOnSend = true;
+	QString _aiActiveThemeId = u"punctuation"_q;
+	std::vector<AiTheme> _aiThemes;
+
+	rpl::event_stream<> _changes;
+	rpl::event_stream<> _filtersChanged;
+	rpl::event_stream<> _streamerChanged;
+	rpl::event_stream<> _coldArchiveChanged;
+	rpl::event_stream<> _ghostChanged;
+	rpl::event_stream<> _aiChanged;
+
+};
+
+} // namespace AvnTg

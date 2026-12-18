@@ -9,6 +9,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_text_entities.h"
 #include "apiwrap.h"
+#include "avntg/avntg_logic.h"
+#include "avntg/avntg_settings.h"
 #include "data/data_channel.h"
 #include "data/data_chat.h"
 #include "data/data_folder.h"
@@ -343,6 +345,9 @@ const base::flat_set<not_null<History*>> &ChatFilter::never() const {
 bool ChatFilter::contains(
 		not_null<History*> history,
 		bool ignoreFakeUnread) const {
+	if (AvnTg::Settings::instance().isPeerFrozen(history->peer->id.value)) {
+		return false;
+	}
 	const auto flag = [&] {
 		const auto peer = history->peer;
 		if (const auto user = peer->asUser()) {
@@ -395,6 +400,11 @@ ChatFilters::ChatFilters(not_null<Session*> owner)
 : _owner(owner)
 , _moreChatsTimer([=] { checkLoadMoreChatsLists(); }) {
 	_list.emplace_back();
+	ensureAvnTgFilters();
+	AvnTg::Settings::instance().filtersChanged(
+	) | rpl::on_next([=] {
+		refreshAvnTgFilters();
+	}, _avntgLifetime);
 	crl::on_main(&owner->session(), [=] { load(); });
 }
 
@@ -521,11 +531,85 @@ void ChatFilters::received(const QVector<MTPDialogFilter> &list) {
 	if (!ranges::contains(begin(_list), end(_list), 0, &ChatFilter::id)) {
 		_list.insert(begin(_list), ChatFilter());
 	}
+	if (ensureAvnTgFilters()) {
+		changed = true;
+	}
 	if (changed || !_loaded || _reloading) {
 		_loaded = true;
 		_reloading = false;
 		_listChanged.fire({});
 	}
+}
+
+void ChatFilters::refreshAvnTgFilters() {
+	if (ensureAvnTgFilters()) {
+		_listChanged.fire({});
+	}
+}
+
+bool ChatFilters::ensureAvnTgFilters() {
+	using Flag = ChatFilter::Flag;
+	auto changed = false;
+
+	const auto showChannels = AvnTg::Settings::instance().showChannelsFolder();
+	if (!showChannels) {
+		const auto it = ranges::find(
+			_list,
+			FilterId(AvnTg::kChannelsFilterId),
+			&ChatFilter::id);
+		if (it != end(_list)) {
+			applyRemove(int(it - begin(_list)));
+			changed = true;
+		}
+	}
+
+	auto desired = std::vector<ChatFilter>();
+	desired.emplace_back(
+		AvnTg::kPeopleFilterId,
+		ChatFilterTitle{ { u"Люди"_q }, true },
+		QString(),
+		std::nullopt,
+		Flag::Contacts | Flag::NonContacts | Flag::NoArchived,
+		base::flat_set<not_null<History*>>(),
+		std::vector<not_null<History*>>(),
+		base::flat_set<not_null<History*>>());
+	desired.emplace_back(
+		AvnTg::kChatsFilterId,
+		ChatFilterTitle{ { u"Чаты"_q }, true },
+		QString(),
+		std::nullopt,
+		Flag::Groups | Flag::NoArchived,
+		base::flat_set<not_null<History*>>(),
+		std::vector<not_null<History*>>(),
+		base::flat_set<not_null<History*>>());
+	if (showChannels) {
+		desired.emplace_back(
+			AvnTg::kChannelsFilterId,
+			ChatFilterTitle{ { u"Каналы"_q }, true },
+			QString(),
+			std::nullopt,
+			Flag::Channels | Flag::NoArchived,
+			base::flat_set<not_null<History*>>(),
+			std::vector<not_null<History*>>(),
+			base::flat_set<not_null<History*>>());
+	}
+
+	auto insertPos = ranges::contains(begin(_list), end(_list), 0, &ChatFilter::id)
+		? int(ranges::find(_list, 0, &ChatFilter::id) - begin(_list)) + 1
+		: 0;
+	for (auto &item : desired) {
+		const auto id = item.id();
+		const auto it = ranges::find(_list, id, &ChatFilter::id);
+		if (it == end(_list)) {
+			applyInsert(std::move(item), insertPos);
+			changed = true;
+		} else if (int(it - begin(_list)) != insertPos) {
+			std::swap(*it, *(begin(_list) + insertPos));
+			changed = true;
+		}
+		++insertPos;
+	}
+	return changed;
 }
 
 void ChatFilters::apply(const MTPUpdate &update) {
@@ -801,16 +885,18 @@ bool ChatFilters::applyChange(ChatFilter &filter, ChatFilter &&updated) {
 }
 
 bool ChatFilters::applyOrder(const QVector<MTPint> &order) {
-	if (order.size() != _list.size()) {
+	auto nonLocalIndices = std::vector<FilterId>();
+	for (const auto &entry : _list) {
+		if (!AvnTg::IsLocalAutoFilterId(entry.id())) {
+			nonLocalIndices.push_back(entry.id());
+		}
+	}
+	if (order.size() != nonLocalIndices.size()) {
 		return false;
-	} else if (_list.empty()) {
+	} else if (nonLocalIndices.empty()) {
 		return true;
 	}
-	auto indices = ranges::views::all(
-		_list
-	) | ranges::views::transform(
-		&ChatFilter::id
-	) | ranges::to_vector;
+	auto indices = std::move(nonLocalIndices);
 	auto b = indices.begin(), e = indices.end();
 	for (const auto &id : order) {
 		const auto i = ranges::find(b, e, id.v);
@@ -822,15 +908,21 @@ bool ChatFilters::applyOrder(const QVector<MTPint> &order) {
 		++b;
 	}
 	auto changed = false;
-	auto begin = _list.begin(), end = _list.end();
+	auto serverIt = _list.begin();
 	for (const auto &id : order) {
-		const auto i = ranges::find(begin, end, id.v, &ChatFilter::id);
-		Assert(i != end);
-		if (i != begin) {
-			changed = true;
-			std::swap(*i, *begin);
+		while (serverIt != _list.end() && AvnTg::IsLocalAutoFilterId(serverIt->id())) {
+			++serverIt;
 		}
-		++begin;
+		const auto i = ranges::find(serverIt, _list.end(), id.v, &ChatFilter::id);
+		Assert(i != _list.end());
+		if (i != serverIt) {
+			changed = true;
+			std::swap(*i, *serverIt);
+		}
+		++serverIt;
+	}
+	if (ensureAvnTgFilters()) {
+		changed = true;
 	}
 	if (changed) {
 		_listChanged.fire({});
@@ -882,7 +974,9 @@ void ChatFilters::saveOrder(
 	auto ids = QVector<MTPint>();
 	ids.reserve(order.size());
 	for (const auto id : order) {
-		ids.push_back(MTP_int(id));
+		if (!AvnTg::IsLocalAutoFilterId(id)) {
+			ids.push_back(MTP_int(id));
+		}
 	}
 	const auto wrapped = MTP_vector<MTPint>(ids);
 

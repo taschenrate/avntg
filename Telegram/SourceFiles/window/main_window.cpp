@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/main_window.h"
 
 #include "api/api_updates.h"
+#include "avntg/avntg_settings.h"
 #include "apiwrap.h"
 #include "base/crc32hash.h"
 #include "base/options.h"
@@ -970,6 +971,10 @@ void MainWindow::updateTitle() {
 	if (Core::Quitting()) {
 		return;
 	}
+	if (AvnTg::Settings::instance().streamerMode()) {
+		setDialogTitle(u"AvnTG"_q, nullptr);
+		return;
+	}
 
 	const auto suffix = nativeTitleSuffix();
 	const auto settings = Core::App().settings().windowTitleContent();
@@ -994,7 +999,7 @@ void MainWindow::updateTitle() {
 	const auto key = session ? session->activeChatCurrent() : Dialogs::Key();
 	const auto thread = key ? key.thread() : nullptr;
 	if (!thread || settings.hideChatName) {
-		const auto title = user.isEmpty() ? u"Telegram"_q : user;
+		const auto title = user.isEmpty() ? u"AvnTG"_q : user;
 		setDialogTitle(title + added + suffix, thread);
 		return;
 	}

@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_feed_events.h"
 #include "api/api_read_metrics.h"
 #include "apiwrap.h"
+#include "avntg/avntg_settings.h"
 #include "base/platform/base_platform_info.h"
 #include "base/call_delayed.h"
 #include "boxes/filters/edit_filter_box.h"
@@ -446,6 +447,15 @@ InnerWidget::InnerWidget(
 		refreshWithArchiveSlide();
 	}, lifetime());
 
+	rpl::merge(
+		AvnTg::Settings::instance().streamerChanged(),
+		AvnTg::Settings::instance().coldArchiveChanged(),
+		AvnTg::Settings::instance().changes()
+	) | rpl::on_next([=] {
+		refreshWithCollapsedRows();
+		update();
+	}, lifetime());
+
 	const auto newsWindow = (_controller->windowId().type
 		== Window::SeparateType::News);
 	rpl::merge(
@@ -741,7 +751,8 @@ void InnerWidget::refreshWithCollapsedRows(bool toTop) {
 	const auto archive = !_shownList->empty()
 		? _shownList->begin()->get()->folder()
 		: nullptr;
-	const auto inMainMenu = session().settings().archiveInMainMenu();
+	const auto inMainMenu = session().settings().archiveInMainMenu()
+		|| AvnTg::Settings::instance().streamerMode();
 	if (archive && (session().settings().archiveCollapsed() || inMainMenu)) {
 		if (_selected && _selected->folder() == archive) {
 			_selected = nullptr;
@@ -5296,7 +5307,8 @@ bool InnerWidget::needCollapsedRowsRefresh() const {
 	const auto archiveIsCollapsed = (archive != nullptr)
 		&& session().settings().archiveCollapsed();
 	const auto archiveIsInMainMenu = (archive != nullptr)
-		&& session().settings().archiveInMainMenu();
+		&& (session().settings().archiveInMainMenu()
+			|| AvnTg::Settings::instance().streamerMode());
 	return archiveIsInMainMenu
 		? (collapsedHasArchive || !_skipTopDialog)
 		: archiveIsCollapsed

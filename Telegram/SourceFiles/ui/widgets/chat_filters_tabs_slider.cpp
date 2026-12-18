@@ -91,27 +91,47 @@ void ChatsFiltersTabs::setTabsMode(ChatsFiltersTabsMode mode) {
 void ChatsFiltersTabs::setSectionIcons(
 		std::vector<SectionIcon> icons) {
 	_sectionIcons = std::move(icons);
-	if (_tabsMode != ChatsFiltersTabsMode::TextOnly) {
-		updateSectionsContentWidths();
-		fitWidthToSections();
-		update();
-	}
+	updateSectionsContentWidths();
+	fitWidthToSections();
+	update();
+}
+
+void ChatsFiltersTabs::setIconOnlySections(std::vector<bool> iconOnly) {
+	_iconOnlySections = std::move(iconOnly);
+	updateSectionsContentWidths();
+	fitWidthToSections();
+	update();
+}
+
+bool ChatsFiltersTabs::isIconOnly(int index) const {
+	return (index >= 0)
+		&& (index < int(_iconOnlySections.size()))
+		&& _iconOnlySections[index];
 }
 
 auto ChatsFiltersTabs::sectionIcon(int index) const
 -> const style::internal::Icon* {
-	return (_tabsMode == ChatsFiltersTabsMode::TextOnly
-		|| index < 0
-		|| index >= int(_sectionIcons.size()))
+	if (index < 0 || index >= int(_sectionIcons.size())) {
+		return nullptr;
+	}
+	if (isIconOnly(index)) {
+		return _sectionIcons[index].fallback;
+	}
+	return (_tabsMode == ChatsFiltersTabsMode::TextOnly)
 		? nullptr
 		: _sectionIcons[index].fallback;
 }
 
 int ChatsFiltersTabs::iconExtraWidth(
+		int index,
 		const style::internal::Icon *icon) const {
-	return !icon
-		? 0
-		: (_tabsMode == ChatsFiltersTabsMode::TextAndIcons)
+	if (!icon) {
+		return 0;
+	}
+	if (isIconOnly(index) || (_tabsMode == ChatsFiltersTabsMode::IconsOnly)) {
+		return icon->width();
+	}
+	return (_tabsMode == ChatsFiltersTabsMode::TextAndIcons)
 		? (icon->width() + _iconSkip)
 		: icon->width();
 }
@@ -129,10 +149,12 @@ int ChatsFiltersTabs::badgeExtraWidth(int index) const {
 void ChatsFiltersTabs::updateSectionsContentWidths() {
 	auto index = 0;
 	enumerateSections([&](Section &section) {
-		const auto labelWidth = (_tabsMode == ChatsFiltersTabsMode::IconsOnly)
+		const auto iconOnly = isIconOnly(index)
+			|| (_tabsMode == ChatsFiltersTabsMode::IconsOnly);
+		const auto labelWidth = iconOnly
 			? 0
 			: section.label.maxWidth();
-		section.contentWidth = iconExtraWidth(sectionIcon(index))
+		section.contentWidth = iconExtraWidth(index, sectionIcon(index))
 			+ labelWidth
 			+ badgeExtraWidth(index);
 		++index;
@@ -293,9 +315,9 @@ void ChatsFiltersTabs::paintEvent(QPaintEvent *e) {
 				p.setOpacity(kPremiumLockedOpacity);
 			}
 			const auto icon = sectionIcon(index);
-			const auto iconExtra = iconExtraWidth(icon);
-			const auto labelWidth = (_tabsMode
-				== ChatsFiltersTabsMode::IconsOnly)
+			const auto iconExtra = iconExtraWidth(index, icon);
+			const auto labelWidth = (isIconOnly(index)
+				|| (_tabsMode == ChatsFiltersTabsMode::IconsOnly))
 				? 0
 				: section.label.maxWidth();
 			p.setPen(anim::pen(_st.labelFg, _st.labelFgActive, active));

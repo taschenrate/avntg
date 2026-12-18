@@ -1,0 +1,805 @@
+/*
+This file is part of Telegram Desktop,
+the official desktop application for the Telegram messaging service.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+#include "avntg/avntg_settings.h"
+
+#include "base/qt/qt_common_adapters.h"
+
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+
+#include <algorithm>
+#include <cstring>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <wincrypt.h>
+#endif // Q_OS_WIN
+
+namespace AvnTg {
+namespace {
+
+constexpr auto kDefaultDebounceMs = 500;
+constexpr auto kMinDebounceMs = 300;
+constexpr auto kMaxDebounceMs = 1000;
+
+[[nodiscard]] QByteArray ProtectBytes(const QByteArray &plain) {
+	if (plain.isEmpty()) {
+		return {};
+	}
+#ifdef Q_OS_WIN
+	DATA_BLOB input;
+	input.pbData = reinterpret_cast<BYTE*>(const_cast<char*>(plain.data()));
+	input.cbData = static_cast<DWORD>(plain.size());
+	DATA_BLOB output{};
+	if (CryptProtectData(&input, L"AvnTG", nullptr, nullptr, nullptr, 0, &output)) {
+		auto result = QByteArray(
+			reinterpret_cast<const char*>(output.pbData),
+			static_cast<int>(output.cbData));
+		LocalFree(output.pbData);
+		return result;
+	}
+#endif // Q_OS_WIN
+	return plain;
+}
+
+[[nodiscard]] QByteArray UnprotectBytes(const QByteArray &cipher) {
+	if (cipher.isEmpty()) {
+		return {};
+	}
+#ifdef Q_OS_WIN
+	DATA_BLOB input;
+	input.pbData = reinterpret_cast<BYTE*>(const_cast<char*>(cipher.data()));
+	input.cbData = static_cast<DWORD>(cipher.size());
+	DATA_BLOB output{};
+	if (CryptUnprotectData(&input, nullptr, nullptr, nullptr, nullptr, 0, &output)) {
+		auto result = QByteArray(
+			reinterpret_cast<const char*>(output.pbData),
+			static_cast<int>(output.cbData));
+		LocalFree(output.pbData);
+		return result;
+	}
+#endif // Q_OS_WIN
+	return cipher;
+}
+
+[[nodiscard]] QJsonObject SerializeThemes(const std::vector<AiTheme> &themes) {
+	auto obj = QJsonObject();
+	for (const auto &theme : themes) {
+		auto entry = QJsonObject();
+		entry.insert(u"name"_q, QString::fromStdString(theme.name));
+		entry.insert(u"prompt"_q, QString::fromStdString(theme.systemPrompt));
+		entry.insert(u"stripTrailingPeriod"_q, theme.stripTrailingPeriod);
+		obj.insert(QString::fromStdString(theme.id), entry);
+	}
+	return obj;
+}
+
+} // namespace
+
+Settings &Settings::instance() {
+	static Settings instance;
+	if (!instance._loaded) {
+		instance.load();
+	}
+	return instance;
+}
+
+Settings::Settings()
+: _aiThemes(DefaultAiThemes()) {
+}
+
+QString Settings::configFilePath() const {
+	return QDir::cleanPath(cWorkingDir() + u"/avntg_config.json"_q);
+}
+
+QString Settings::secretFilePath() const {
+	return QDir::cleanPath(cWorkingDir() + u"/avntg_secret.bin"_q);
+}
+
+void Settings::loadApiKey() {
+	auto file = QFile(secretFilePath());
+	if (!file.open(QIODevice::ReadOnly)) {
+		return;
+	}
+	const auto decrypted = UnprotectBytes(file.readAll());
+	_aiApiKey = QString::fromUtf8(decrypted).trimmed();
+}
+
+void Settings::saveApiKey() const {
+	const auto path = secretFilePath();
+	if (_aiApiKey.trimmed().isEmpty()) {
+		QFile::remove(path);
+		return;
+	}
+	auto file = QFile(path);
+	if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+		file.write(ProtectBytes(_aiApiKey.trimmed().toUtf8()));
+	}
+}
+
+void Settings::load() {
+	_loaded = true;
+	loadApiKey();
+
+	auto file = QFile(configFilePath());
+	if (!file.open(QIODevice::ReadOnly)) {
+		return;
+	}
+	const auto doc = QJsonDocument::fromJson(file.readAll());
+	if (!doc.isObject()) {
+		return;
+	}
+	const auto root = doc.object();
+	const auto folders = root.value(u"folders"_q).toObject();
+	if (folders.contains(u"showChannels"_q)) {
+		_showChannelsFolder = folders.value(u"showChannels"_q).toBool(false);
+	}
+	const auto ui = root.value(u"ui"_q).toObject();
+	if (ui.contains(u"showInlineUsername"_q)) {
+		_showInlineUsername = ui.value(u"showInlineUsername"_q).toBool(true);
+	}
+	if (ui.contains(u"hideStories"_q)) {
+		_hideStories = ui.value(u"hideStories"_q).toBool(true);
+	}
+	if (ui.contains(u"localSearchFirst"_q)) {
+		_localSearchFirst = ui.value(u"localSearchFirst"_q).toBool(true);
+	}
+	if (ui.contains(u"videoAutoPlay"_q)) {
+		_videoAutoPlay = ui.value(u"videoAutoPlay"_q).toBool(false);
+	}
+
+	const auto ghost = root.value(u"ghost"_q).toObject();
+	if (!ghost.isEmpty()) {
+		_ghostMode = ghost.value(u"enabled"_q).toBool(_ghostMode);
+		_ghostHideOnline = ghost.value(u"hideOnline"_q).toBool(_ghostHideOnline);
+		_ghostHideRead = ghost.value(u"hideRead"_q).toBool(_ghostHideRead);
+		_ghostHideTyping = ghost.value(u"hideTyping"_q).toBool(_ghostHideTyping);
+		_ghostWarnBeforeReveal = ghost.value(u"warnBeforeReveal"_q).toBool(_ghostWarnBeforeReveal);
+	}
+
+	const auto streamer = root.value(u"streamer"_q).toObject();
+	if (!streamer.isEmpty()) {
+		_streamerMode = streamer.value(u"enabled"_q).toBool(_streamerMode);
+		_streamerShowMessages = streamer.value(u"showMessages"_q).toBool(true);
+		_streamerShowNicknames = streamer.value(u"showNicknames"_q).toBool(true);
+	}
+
+	const auto archive = root.value(u"coldArchive"_q).toObject();
+	if (!archive.isEmpty()) {
+		_coldArchiveHidden = archive.value(u"hidden"_q).toBool(false);
+		_coldArchivePinHash = archive.value(u"pinHash"_q).toString();
+		_frozenPeers.clear();
+		for (const auto &v : archive.value(u"frozenPeers"_q).toArray()) {
+			const auto idStr = v.toString();
+			auto ok = false;
+			const auto id = idStr.toULongLong(&ok);
+			if (ok && id > 0) {
+				_frozenPeers.insert(id);
+			}
+		}
+	}
+
+	const auto ai = root.value(u"ai"_q).toObject();
+	if (!ai.isEmpty()) {
+		_aiEnabled = ai.value(u"enabled"_q).toBool(true);
+		_aiProvider = ai.value(u"provider"_q).toString(_aiProvider);
+		_aiEndpoint = ai.value(u"endpoint"_q).toString(_aiEndpoint);
+		_aiModel = ai.value(u"model"_q).toString(_aiModel);
+		_aiDebounceMs = std::clamp(
+			ai.value(u"debounceMs"_q).toInt(kDefaultDebounceMs),
+			kMinDebounceMs,
+			kMaxDebounceMs);
+		_aiAutoDotOnSend = ai.value(u"autoDotOnSend"_q).toBool(true);
+		_aiActiveThemeId = ai.value(u"activeThemeId"_q).toString(_aiActiveThemeId);
+		const auto themesObj = ai.value(u"themes"_q).toObject();
+		for (auto &theme : _aiThemes) {
+			const auto key = QString::fromStdString(theme.id);
+			if (themesObj.contains(key)) {
+				const auto entry = themesObj.value(key).toObject();
+				const auto prompt = entry.value(u"prompt"_q).toString();
+				if (!prompt.isEmpty()) {
+					theme.systemPrompt = prompt.toStdString();
+				}
+			}
+		}
+	}
+}
+
+void Settings::save() const {
+	auto frozenArray = QJsonArray();
+	for (const auto id : _frozenPeers) {
+		frozenArray.push_back(QString::number(id));
+	}
+
+	auto root = QJsonObject();
+	root.insert(u"version"_q, 1);
+
+	auto folders = QJsonObject();
+	folders.insert(u"showChannels"_q, _showChannelsFolder);
+	root.insert(u"folders"_q, folders);
+
+	auto ui = QJsonObject();
+	ui.insert(u"showInlineUsername"_q, _showInlineUsername);
+	ui.insert(u"hideStories"_q, _hideStories);
+	ui.insert(u"localSearchFirst"_q, _localSearchFirst);
+	ui.insert(u"videoAutoPlay"_q, _videoAutoPlay);
+	root.insert(u"ui"_q, ui);
+
+	auto ghost = QJsonObject();
+	ghost.insert(u"enabled"_q, _ghostMode);
+	ghost.insert(u"hideOnline"_q, _ghostHideOnline);
+	ghost.insert(u"hideRead"_q, _ghostHideRead);
+	ghost.insert(u"hideTyping"_q, _ghostHideTyping);
+	ghost.insert(u"warnBeforeReveal"_q, _ghostWarnBeforeReveal);
+	root.insert(u"ghost"_q, ghost);
+
+	auto streamer = QJsonObject();
+	streamer.insert(u"enabled"_q, _streamerMode);
+	streamer.insert(u"showMessages"_q, _streamerShowMessages);
+	streamer.insert(u"showNicknames"_q, _streamerShowNicknames);
+	root.insert(u"streamer"_q, streamer);
+
+	auto archive = QJsonObject();
+	archive.insert(u"hidden"_q, _coldArchiveHidden);
+	archive.insert(u"pinHash"_q, _coldArchivePinHash);
+	archive.insert(u"frozenPeers"_q, frozenArray);
+	root.insert(u"coldArchive"_q, archive);
+
+	auto ai = QJsonObject();
+	ai.insert(u"enabled"_q, _aiEnabled);
+	ai.insert(u"provider"_q, _aiProvider);
+	ai.insert(u"endpoint"_q, _aiEndpoint);
+	ai.insert(u"model"_q, _aiModel);
+	ai.insert(u"debounceMs"_q, _aiDebounceMs);
+	ai.insert(u"autoDotOnSend"_q, _aiAutoDotOnSend);
+	ai.insert(u"activeThemeId"_q, _aiActiveThemeId);
+	ai.insert(u"themes"_q, SerializeThemes(_aiThemes));
+	root.insert(u"ai"_q, ai);
+
+	auto file = QFile(configFilePath());
+	if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+		file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+	}
+	saveApiKey();
+}
+
+bool Settings::showChannelsFolder() const {
+	return _showChannelsFolder;
+}
+
+void Settings::setShowChannelsFolder(bool value) {
+	if (_showChannelsFolder == value) {
+		return;
+	}
+	_showChannelsFolder = value;
+	save();
+	_filtersChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::showInlineUsername() const {
+	return _showInlineUsername;
+}
+
+void Settings::setShowInlineUsername(bool value) {
+	if (_showInlineUsername == value) {
+		return;
+	}
+	_showInlineUsername = value;
+	save();
+	_changes.fire({});
+}
+
+bool Settings::hideStories() const {
+	return _hideStories;
+}
+
+void Settings::setHideStories(bool value) {
+	if (_hideStories == value) {
+		return;
+	}
+	_hideStories = value;
+	save();
+	_changes.fire({});
+}
+
+bool Settings::localSearchFirst() const {
+	return _localSearchFirst;
+}
+
+void Settings::setLocalSearchFirst(bool value) {
+	if (_localSearchFirst == value) {
+		return;
+	}
+	_localSearchFirst = value;
+	save();
+	_changes.fire({});
+}
+
+bool Settings::videoAutoPlay() const {
+	return _videoAutoPlay;
+}
+
+void Settings::setVideoAutoPlay(bool value) {
+	if (_videoAutoPlay == value) {
+		return;
+	}
+	_videoAutoPlay = value;
+	save();
+	_changes.fire({});
+}
+
+bool Settings::ghostMode() const {
+	return _ghostMode;
+}
+
+void Settings::setGhostMode(bool value) {
+	if (_ghostMode == value) {
+		return;
+	}
+	_ghostMode = value;
+	save();
+	_ghostChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::ghostHideOnline() const {
+	return _ghostHideOnline;
+}
+
+void Settings::setGhostHideOnline(bool value) {
+	if (_ghostHideOnline == value) {
+		return;
+	}
+	_ghostHideOnline = value;
+	save();
+	_ghostChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::ghostHideRead() const {
+	return _ghostHideRead;
+}
+
+void Settings::setGhostHideRead(bool value) {
+	if (_ghostHideRead == value) {
+		return;
+	}
+	_ghostHideRead = value;
+	save();
+	_ghostChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::ghostHideTyping() const {
+	return _ghostHideTyping;
+}
+
+void Settings::setGhostHideTyping(bool value) {
+	if (_ghostHideTyping == value) {
+		return;
+	}
+	_ghostHideTyping = value;
+	save();
+	_ghostChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::ghostWarnBeforeReveal() const {
+	return _ghostWarnBeforeReveal;
+}
+
+void Settings::setGhostWarnBeforeReveal(bool value) {
+	if (_ghostWarnBeforeReveal == value) {
+		return;
+	}
+	_ghostWarnBeforeReveal = value;
+	save();
+	_ghostChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::streamerMode() const {
+	return _streamerMode;
+}
+
+void Settings::setStreamerMode(bool value) {
+	if (_streamerMode == value) {
+		return;
+	}
+	_streamerMode = value;
+	save();
+	_streamerChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::streamerShowMessages() const {
+	return _streamerShowMessages;
+}
+
+void Settings::setStreamerShowMessages(bool value) {
+	if (_streamerShowMessages == value) {
+		return;
+	}
+	_streamerShowMessages = value;
+	save();
+	_streamerChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::streamerShowNicknames() const {
+	return _streamerShowNicknames;
+}
+
+void Settings::setStreamerShowNicknames(bool value) {
+	if (_streamerShowNicknames == value) {
+		return;
+	}
+	_streamerShowNicknames = value;
+	save();
+	_streamerChanged.fire({});
+	_changes.fire({});
+}
+
+StreamerPolicy Settings::streamerPolicy() const {
+	return {
+		.active = _streamerMode,
+		.showMessages = _streamerShowMessages,
+		.showNicknames = _streamerShowNicknames,
+	};
+}
+
+bool Settings::coldArchiveHidden() const {
+	return _coldArchiveHidden;
+}
+
+void Settings::setColdArchiveHidden(bool value) {
+	if (_coldArchiveHidden == value) {
+		return;
+	}
+	_coldArchiveHidden = value;
+	save();
+	_coldArchiveChanged.fire({});
+	_changes.fire({});
+}
+
+QString Settings::coldArchivePinHash() const {
+	return _coldArchivePinHash;
+}
+
+void Settings::setColdArchivePin(const QString &pin) {
+	_coldArchivePinHash = QString::fromStdString(
+		HashColdArchivePin(pin.toStdString()));
+	save();
+	_coldArchiveChanged.fire({});
+	_changes.fire({});
+}
+
+void Settings::clearColdArchivePin() {
+	if (_coldArchivePinHash.isEmpty()) {
+		return;
+	}
+	_coldArchivePinHash.clear();
+	save();
+	_coldArchiveChanged.fire({});
+	_changes.fire({});
+}
+
+const base::flat_set<uint64> &Settings::frozenPeers() const {
+	return _frozenPeers;
+}
+
+bool Settings::isPeerFrozen(uint64 peerId) const {
+	return peerId != 0 && _frozenPeers.contains(peerId);
+}
+
+bool Settings::isPeerEffectivelyFrozen(uint64 peerId) const {
+	return isPeerFrozen(peerId) && (_activeOpenedFrozenPeer != peerId);
+}
+
+void Settings::freezePeer(uint64 peerId) {
+	if (!peerId || _frozenPeers.contains(peerId)) {
+		return;
+	}
+	_frozenPeers.insert(peerId);
+	if (_activeOpenedFrozenPeer == peerId) {
+		_activeOpenedFrozenPeer = 0;
+	}
+	save();
+	_coldArchiveChanged.fire({});
+	_filtersChanged.fire({});
+	_changes.fire({});
+}
+
+void Settings::unfreezePeer(uint64 peerId) {
+	if (!_frozenPeers.remove(peerId)) {
+		return;
+	}
+	if (_activeOpenedFrozenPeer == peerId) {
+		_activeOpenedFrozenPeer = 0;
+	}
+	save();
+	_coldArchiveChanged.fire({});
+	_filtersChanged.fire({});
+	_changes.fire({});
+}
+
+uint64 Settings::activeOpenedFrozenPeer() const {
+	return _activeOpenedFrozenPeer;
+}
+
+void Settings::setActiveOpenedFrozenPeer(uint64 peerId) {
+	if (_activeOpenedFrozenPeer == peerId) {
+		return;
+	}
+	_activeOpenedFrozenPeer = peerId;
+	_coldArchiveChanged.fire({});
+}
+
+bool Settings::aiEnabled() const {
+	return _aiEnabled;
+}
+
+void Settings::setAiEnabled(bool value) {
+	if (_aiEnabled == value) {
+		return;
+	}
+	_aiEnabled = value;
+	save();
+	_aiChanged.fire({});
+	_changes.fire({});
+}
+
+QString Settings::aiProvider() const {
+	return _aiProvider;
+}
+
+void Settings::setAiProvider(const QString &provider) {
+	const auto clean = provider.trimmed().toLower();
+	if (clean.isEmpty() || _aiProvider == clean) {
+		return;
+	}
+	_aiProvider = clean;
+	save();
+	_aiChanged.fire({});
+	_changes.fire({});
+}
+
+QString Settings::aiEndpoint() const {
+	return _aiEndpoint;
+}
+
+void Settings::setAiEndpoint(const QString &endpoint) {
+	const auto clean = endpoint.trimmed();
+	if (_aiEndpoint == clean) {
+		return;
+	}
+	_aiEndpoint = clean;
+	save();
+	_aiChanged.fire({});
+	_changes.fire({});
+}
+
+QString Settings::aiModel() const {
+	return _aiModel;
+}
+
+void Settings::setAiModel(const QString &model) {
+	const auto clean = model.trimmed();
+	if (_aiModel == clean) {
+		return;
+	}
+	_aiModel = clean;
+	save();
+	_aiChanged.fire({});
+	_changes.fire({});
+}
+
+QString Settings::aiApiKey() const {
+	return _aiApiKey;
+}
+
+void Settings::setAiApiKey(const QString &apiKey) {
+	const auto clean = apiKey.trimmed();
+	if (_aiApiKey == clean) {
+		return;
+	}
+	_aiApiKey = clean;
+	saveApiKey();
+	_aiChanged.fire({});
+	_changes.fire({});
+}
+
+int Settings::aiDebounceMs() const {
+	return _aiDebounceMs;
+}
+
+void Settings::setAiDebounceMs(int ms) {
+	const auto clamped = std::clamp(ms, kMinDebounceMs, kMaxDebounceMs);
+	if (_aiDebounceMs == clamped) {
+		return;
+	}
+	_aiDebounceMs = clamped;
+	save();
+	_aiChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::aiAutoDotOnSend() const {
+	return _aiAutoDotOnSend;
+}
+
+void Settings::setAiAutoDotOnSend(bool value) {
+	if (_aiAutoDotOnSend == value) {
+		return;
+	}
+	_aiAutoDotOnSend = value;
+	save();
+	_aiChanged.fire({});
+	_changes.fire({});
+}
+
+QString Settings::aiActiveThemeId() const {
+	return _aiActiveThemeId;
+}
+
+void Settings::setAiActiveThemeId(const QString &themeId) {
+	if (_aiActiveThemeId == themeId) {
+		return;
+	}
+	_aiActiveThemeId = themeId;
+	save();
+	_aiChanged.fire({});
+	_changes.fire({});
+}
+
+const std::vector<AiTheme> &Settings::aiThemes() const {
+	return _aiThemes;
+}
+
+void Settings::setAiThemePrompt(
+		const QString &themeId,
+		const QString &prompt) {
+	const auto target = themeId.toStdString();
+	for (auto &theme : _aiThemes) {
+		if (theme.id == target) {
+			theme.systemPrompt = prompt.toStdString();
+			save();
+			_aiChanged.fire({});
+			_changes.fire({});
+			return;
+		}
+	}
+}
+
+bool Settings::exportConfigToFile(
+		const QString &path,
+		bool includeSecrets,
+		QString *errorOut) const {
+	const auto decision = EvaluateConfigExport(
+		includeSecrets,
+		streamerPolicy());
+	if (!decision.allowed) {
+		if (errorOut) {
+			*errorOut = QString::fromStdString(decision.blockReason);
+		}
+		return false;
+	}
+	save();
+	auto src = QFile(configFilePath());
+	if (!src.open(QIODevice::ReadOnly)) {
+		if (errorOut) {
+			*errorOut = u"Не удалось прочитать avntg_config.json"_q;
+		}
+		return false;
+	}
+	auto doc = QJsonDocument::fromJson(src.readAll());
+	if (!doc.isObject()) {
+		if (errorOut) {
+			*errorOut = u"Повреждённый локальный конфиг."_q;
+		}
+		return false;
+	}
+	auto root = doc.object();
+	if (decision.includeSecrets && !_aiApiKey.isEmpty()) {
+		auto ai = root.value(u"ai"_q).toObject();
+		ai.insert(u"apiKey"_q, _aiApiKey);
+		root.insert(u"ai"_q, ai);
+	}
+	auto dst = QFile(path);
+	if (!dst.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+		if (errorOut) {
+			*errorOut = u"Не удалось записать файл экспорта."_q;
+		}
+		return false;
+	}
+	dst.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+	return true;
+}
+
+bool Settings::importConfigFromFile(
+		const QString &path,
+		QString *errorOut) {
+	auto src = QFile(path);
+	if (!src.open(QIODevice::ReadOnly)) {
+		if (errorOut) {
+			*errorOut = u"Не удалось открыть выбранный файл."_q;
+		}
+		return false;
+	}
+	const auto raw = src.readAll();
+	auto doc = QJsonDocument::fromJson(raw);
+	if (!doc.isObject()) {
+		if (errorOut) {
+			*errorOut = u"Файл не является корректным JSON-конфигом AvnTG."_q;
+		}
+		return false;
+	}
+	auto root = doc.object();
+	const auto ai = root.value(u"ai"_q).toObject();
+	if (ai.contains(u"apiKey"_q)) {
+		const auto importedKey = ai.value(u"apiKey"_q).toString().trimmed();
+		if (!importedKey.isEmpty()) {
+			_aiApiKey = importedKey;
+			saveApiKey();
+		}
+		auto cleanAi = ai;
+		cleanAi.remove(u"apiKey"_q);
+		root.insert(u"ai"_q, cleanAi);
+	}
+	auto dst = QFile(configFilePath());
+	if (!dst.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+		if (errorOut) {
+			*errorOut = u"Не удалось сохранить импортированную конфигурацию."_q;
+		}
+		return false;
+	}
+	dst.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+	dst.close();
+	load();
+	notifyAll();
+	return true;
+}
+
+void Settings::notifyAll() {
+	_filtersChanged.fire({});
+	_streamerChanged.fire({});
+	_coldArchiveChanged.fire({});
+	_ghostChanged.fire({});
+	_aiChanged.fire({});
+	_changes.fire({});
+}
+
+rpl::producer<> Settings::changes() const {
+	return _changes.events();
+}
+
+rpl::producer<> Settings::filtersChanged() const {
+	return _filtersChanged.events();
+}
+
+rpl::producer<> Settings::streamerChanged() const {
+	return _streamerChanged.events();
+}
+
+rpl::producer<> Settings::coldArchiveChanged() const {
+	return _coldArchiveChanged.events();
+}
+
+rpl::producer<> Settings::ghostChanged() const {
+	return _ghostChanged.events();
+}
+
+rpl::producer<> Settings::aiChanged() const {
+	return _aiChanged.events();
+}
+
+} // namespace AvnTg

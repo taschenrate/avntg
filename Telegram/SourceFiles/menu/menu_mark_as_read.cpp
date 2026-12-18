@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "menu/menu_mark_as_read.h"
 
+#include "avntg/avntg_ghost.h"
 #include "core/application.h"
 #include "core/core_settings.h"
 #include "data/data_folder.h"
@@ -144,10 +145,13 @@ void AddAllChatsAction(
 
 	auto callback = [=] {
 		const auto markAll = [=] {
-			MarkAsReadChatList(owner->chatsList(), muted);
-			if (const auto folder = owner->folderLoaded(Data::Folder::kId)) {
-				MarkAsReadChatList(folder->chatsList(), muted);
-			}
+			AvnTg::Ghost::ConfirmAction(show, AvnTg::GhostAction::MarkRead, [=] {
+				const AvnTg::Ghost::ScopedReadBypass bypass;
+				MarkAsReadChatList(owner->chatsList(), muted);
+				if (const auto folder = owner->folderLoaded(Data::Folder::kId)) {
+					MarkAsReadChatList(folder->chatsList(), muted);
+				}
+			});
 		};
 		if (unreadState.messages <= kMaxUnreadWithoutConfirmation) {
 			markAll();
@@ -213,10 +217,19 @@ void AddChatListAction(
 	}
 
 	auto callback = [=] {
+		const auto runMark = [=] {
+			AvnTg::Ghost::ConfirmAction(
+				controller->uiShow(),
+				AvnTg::GhostAction::MarkRead,
+				[=] {
+					const AvnTg::Ghost::ScopedReadBypass bypass;
+					MarkAsReadChatList(list());
+				});
+		};
 		if (unreadState.messages > kMaxUnreadWithoutConfirmation) {
 			auto boxCallback = [=](Fn<void()> &&close) {
-				MarkAsReadChatList(list());
 				close();
+				runMark();
 			};
 			controller->show(
 				Ui::MakeConfirmBox({
@@ -225,7 +238,7 @@ void AddChatListAction(
 				}),
 				Ui::LayerOption::CloseOther);
 		} else {
-			MarkAsReadChatList(list());
+			runMark();
 		}
 	};
 	addAction(

@@ -300,6 +300,8 @@ private:
 	void applySearchUpdate();
 	void refreshLoadMoreButton(bool mayBlock, bool isBlocked);
 	void loadMoreBlockedByDate();
+	void refreshColdArchiveBar();
+	void refreshSearchOnServerButton(bool shown);
 
 	void searchFailed(
 		SearchRequestType type,
@@ -368,6 +370,9 @@ private:
 	std::unique_ptr<HistoryView::ContactStatus> _forumReportBar;
 
 	base::unique_qptr<Ui::RpWidget> _chatFilters;
+	base::unique_qptr<Ui::RpWidget> _coldArchiveBar;
+	object_ptr<BottomButton> _searchOnServerButton = { nullptr };
+	QString _serverSearchApprovedQuery;
 
 	base::unique_qptr<Ui::SlideWrap<Ui::RpWidget>> _topBarSuggestion;
 	base::unique_qptr<Ui::RpWidget> _topBarSuggestionPlaceholder;

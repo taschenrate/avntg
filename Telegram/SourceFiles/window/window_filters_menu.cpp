@@ -9,6 +9,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_chat_filters.h"
 #include "apiwrap.h"
+#include "avntg/avntg_logic.h"
+#include "avntg/settings_avntg.h"
 #include "base/event_filter.h"
 #include "base/options.h"
 #include "boxes/filters/edit_filter_box.h"
@@ -365,7 +367,14 @@ void FiltersMenu::refresh() {
 	_reorder->cancel();
 
 	_reorder->clearPinnedIntervals();
+	auto avntgCount = 0;
+	for (const auto &f : filters->list()) {
+		if (AvnTg::IsLocalAutoFilterId(f.id())) {
+			++avntgCount;
+		}
+	}
 	const auto maxLimit = (reorderAll ? 1 : 0)
+		+ avntgCount
 		+ Data::PremiumLimits(&_session->session()).dialogFiltersCurrent();
 	const auto premiumFrom = (reorderAll ? 0 : 1) + maxLimit;
 	if (!reorderAll) {
@@ -597,8 +606,9 @@ base::unique_qptr<Ui::SideBarButton> FiltersMenu::prepareButton(
 		paused);
 	prepared->setLocked(locked);
 	prepared->setIsListItem(listItem);
-	prepared->setShowIcon(mode != Ui::ChatsFiltersTabsMode::TextOnly);
-	prepared->setShowText(mode != Ui::ChatsFiltersTabsMode::IconsOnly);
+	const auto avntgIconOnly = AvnTg::IsIconOnlyAutoFilterId(id);
+	prepared->setShowIcon(avntgIconOnly || (mode != Ui::ChatsFiltersTabsMode::TextOnly));
+	prepared->setShowText(!avntgIconOnly && (mode != Ui::ChatsFiltersTabsMode::IconsOnly));
 	auto added = toBeginning
 		? container->insert(0, std::move(prepared))
 		: container->add(std::move(prepared));
@@ -781,7 +791,21 @@ void FiltersMenu::showMenu(QPoint position, FilterId id) {
 		i->second.get(),
 		st::popupMenuWithIcons);
 	const auto addAction = Ui::Menu::CreateAddActionCallback(_popupMenu);
-	if (id) {
+	if (AvnTg::IsLocalAutoFilterId(id)) {
+		addAction(
+			u"Настройки AvnTG"_q,
+			crl::guard(&_outer, [=] { _session->showSettings(Settings::AvnTgId()); }),
+			&st::menuIconManage);
+
+		auto filteredChats = [=] {
+			return _session->session().data().chatsFilters().chatsList(id);
+		};
+		MarkAsReadMenu::AddChatListAction(
+			_session,
+			MarkAsReadMenu::ChatListKind::Folder,
+			std::move(filteredChats),
+			addAction);
+	} else if (id) {
 		addAction(
 			tr::lng_filters_context_edit(tr::now),
 			crl::guard(&_outer, [=] { EditExistingFilter(_session, id); }),
