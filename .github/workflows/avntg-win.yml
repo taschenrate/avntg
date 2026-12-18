@@ -27,7 +27,7 @@ jobs:
           wsl --shutdown 2> $null
           Remove-Item "C:\Android\android-sdk", "C:\Program Files\dotnet", "C:\Miniconda", "C:\msys64", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "$env:LOCALAPPDATA\Docker", "C:\ProgramData\DockerDesktop", "C:\Program Files\PostgreSQL", "C:\PostgreSQL", "C:\Program Files\MongoDB", "C:\Program Files\MySQL" -Recurse -Force -ErrorAction SilentlyContinue
           Remove-Item "C:\ghcup", "C:\cabal", "C:\Program Files\LLVM", "C:\vcpkg", "C:\tools\kotlinc", "C:\tools\php", "C:\tools\Apache24", "C:\tools\nginx-*", "C:\selenium", "C:\SeleniumWebDrivers", "C:\Program Files\R", "C:\Program Files (x86)\R", "C:\rtools*", "C:\Program Files\Google\Chrome*", "C:\Program Files (x86)\Google\Chrome*", "C:\Program Files\Mozilla Firefox*", "C:\ProgramData\Package Cache" -Recurse -Force -ErrorAction SilentlyContinue
-          Remove-Item "C:\Program Files\Microsoft SQL Server", "C:\Strawberry", "C:\mingw64", "C:\Program Files\nodejs", "C:\Program Files\Amazon", "C:\Program Files\ImageMagick*", "C:\Program Files (x86)\Microsoft SDKs\Azure", "C:\ProgramData\Chocolatey" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item "C:\Program Files\Microsoft SQL Server", "C:\Strawberry", "C:\mingw64", "C:\Program Files\nodejs", "C:\Program Files\Amazon", "C:\Program Files\ImageMagick*", "C:\Program Files (x86)\Microsoft SDKs\Azure" -Recurse -Force -ErrorAction SilentlyContinue
           Get-ChildItem "C:\ProgramData\Microsoft\VisualStudio\Packages" -Exclude _Instances -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
           Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_*, C:\hostedtoolcache\windows\NuGet*, C:\hostedtoolcache\windows\stack -Recurse -Force -ErrorAction SilentlyContinue
           Write-Host ('C: {0:N1} GB -> {1:N1} GB free' -f $before, ((Get-PSDrive C).Free / 1GB))
@@ -142,13 +142,18 @@ jobs:
           SECRET_API_ID: ${{ secrets.TDESKTOP_API_ID }}
           SECRET_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
         run: |
+          where ninja >nul 2>&1 || set "PATH=%DevEnvDir%CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
+          ninja --version
+          if errorlevel 1 exit /b 1
+
           set API_ID=%SECRET_API_ID%
           set API_HASH=%SECRET_API_HASH%
           if "%API_ID%"=="" set API_ID=611335
           if "%API_HASH%"=="" set API_HASH=d524b414d21f4d37f08684c1df41ac9c
 
           cd %TBUILD%\%REPO_NAME%\Telegram
-          call configure.bat x64 ^
+          call configure.bat ^
+            -G "Ninja Multi-Config" ^
             -D TDESKTOP_API_ID=%API_ID% ^
             -D TDESKTOP_API_HASH=%API_HASH% ^
             -D CMAKE_CONFIGURATION_TYPES=Release ^
@@ -156,8 +161,14 @@ jobs:
             -D DESKTOP_APP_ENABLE_LTO=OFF ^
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
+          if errorlevel 1 exit /b 1
 
-          cmake --build ..\out --config Release --target Telegram -- /m:2 /p:CL_MPcount=2
+          cmake --build ..\out --config Release --target Telegram -- -j 3 -k 0
+          if errorlevel 1 (
+            echo Retrying remaining targets with -j 1 to avoid MSVC C1060 heap pressure...
+            cmake --build ..\out --config Release --target Telegram -- -j 1
+            if errorlevel 1 exit /b 1
+          )
 
       - name: Package portable AvnTG.exe.
         shell: pwsh
