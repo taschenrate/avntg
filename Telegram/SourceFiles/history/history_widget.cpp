@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "avntg/avntg_ghost.h"
 #include "avntg/avntg_logic.h"
 #include "avntg/avntg_settings.h"
+#include "avntg/settings_avntg.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "base/call_delayed.h"
 #include "base/event_filter.h"
@@ -507,6 +508,29 @@ HistoryWidget::HistoryWidget(
 	}, _field->lifetime());
 
 	_avntgAiCard = base::make_unique_q<AvnTg::AiAssistantCard>(this);
+	_avntgAiToggle = base::make_unique_q<Ui::RoundButton>(
+		this,
+		rpl::single(u"AI"_q),
+		st::defaultLightButton);
+	_avntgAiToggle->hide();
+	const auto updateAvntgAiToggleStyle = [=] {
+		if (!_avntgAiToggle || !_avntgAiCard) {
+			return;
+		}
+		if (_avntgAiCard->isCardVisible()) {
+			_avntgAiToggle->setBrushOverride(st::windowBgActive->b);
+			_avntgAiToggle->setPenOverride(QPen(st::windowFgActive->c));
+		} else {
+			_avntgAiToggle->setBrushOverride(st::windowBgOver->b);
+			_avntgAiToggle->setPenOverride(QPen(st::windowFg->c));
+		}
+	};
+	updateAvntgAiToggleStyle();
+	_avntgAiToggle->setClickedCallback([=] {
+		if (_avntgAiCard) {
+			_avntgAiCard->togglePanel(_field->getLastText());
+		}
+	});
 	_avntgAiCard->applyRequested(
 	) | rpl::on_next([=](const QString &text) {
 		_field->setText(text);
@@ -517,10 +541,20 @@ HistoryWidget::HistoryWidget(
 		_field->setText(text);
 		send({});
 	}, _avntgAiCard->lifetime());
+	_avntgAiCard->openSettingsRequested(
+	) | rpl::on_next([=] {
+		controller()->showSettings(Settings::AvnTgId());
+	}, _avntgAiCard->lifetime());
 	_avntgAiCard->visibilityOrHeightChanged(
 	) | rpl::on_next([=] {
+		updateAvntgAiToggleStyle();
 		moveFieldControls();
 	}, _avntgAiCard->lifetime());
+	AvnTg::Settings::instance().aiChanged(
+	) | rpl::on_next([=] {
+		updateControlsVisibility();
+		updateFieldSize();
+	}, lifetime());
 	rpl::single(rpl::empty) | rpl::then(
 		AvnTg::Settings::instance().streamerChanged()
 	) | rpl::on_next([=] {
@@ -4576,6 +4610,9 @@ void HistoryWidget::updateControlsVisibility() {
 			_replaceMedia->hide();
 		}
 		_tabbedSelectorToggle->hide();
+		if (_avntgAiToggle) {
+			_avntgAiToggle->hide();
+		}
 		_botKeyboardShow->hide();
 		_botKeyboardHide->hide();
 		_botCommandStart->hide();
@@ -4630,6 +4667,10 @@ void HistoryWidget::updateControlsVisibility() {
 			}
 			_fieldDisabled->show();
 			hideField();
+		}
+		if (_avntgAiToggle) {
+			_avntgAiToggle->setVisible(
+				!_field->isHidden() && AvnTg::Settings::instance().aiEnabled());
 		}
 		if (_kbShown) {
 			_kbScroll->show();
@@ -4778,6 +4819,9 @@ void HistoryWidget::updateControlsVisibility() {
 			_fieldBarCancel->hide();
 		}
 		_tabbedSelectorToggle->hide();
+		if (_avntgAiToggle) {
+			_avntgAiToggle->hide();
+		}
 		_botKeyboardShow->hide();
 		_botKeyboardHide->hide();
 		_botCommandStart->hide();
@@ -6135,8 +6179,10 @@ void HistoryWidget::send(Api::SendOptions options, bool withAiStyle) {
 		return;
 	}
 	auto textWithTags = _field->getTextWithAppliedMarkdown();
+	const auto trimmed = textWithTags.text.trimmed();
 	if (AvnTg::Settings::instance().aiAutoDotOnSend()
-		&& !textWithTags.text.trimmed().isEmpty()) {
+		&& !trimmed.isEmpty()
+		&& !trimmed.startsWith('/')) {
 		textWithTags.text = QString::fromStdString(
 			AvnTg::ApplyAutoDotOnSend(textWithTags.text.toStdString()));
 	}
@@ -7946,6 +7992,12 @@ void HistoryWidget::moveFieldControls() {
 	_tabbedSelectorToggle->moveToRight(right, buttonsBottom);
 	_botKeyboardHide->moveToRight(right, buttonsBottom);
 	right += _botKeyboardHide->width();
+	if (_avntgAiToggle && !_avntgAiToggle->isHidden()) {
+		const auto aiY = buttonsBottom
+			+ (_attachToggle->height() - _avntgAiToggle->height()) / 2;
+		_avntgAiToggle->moveToRight(right + 2, aiY);
+		right += _avntgAiToggle->width() + 6;
+	}
 	_botKeyboardShow->moveToRight(right, buttonsBottom);
 	_botCommandStart->moveToRight(right, buttonsBottom);
 	if (_silent) {
@@ -8024,6 +8076,9 @@ void HistoryWidget::updateFieldSize() {
 		- _tabbedSelectorToggle->width();
 	if (_botMenu) {
 		fieldWidth -= st::historyBotMenuSkip + _botMenu->width();
+	}
+	if (_avntgAiToggle && !_avntgAiToggle->isHidden()) {
+		fieldWidth -= _avntgAiToggle->width() + 6;
 	}
 	if (_sendAs) {
 		fieldWidth -= _sendAs->width();

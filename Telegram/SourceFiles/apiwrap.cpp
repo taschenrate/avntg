@@ -49,6 +49,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_user_privacy.h"
 #include "api/api_views.h"
 #include "api/api_websites.h"
+#include "avntg/avntg_logic.h"
+#include "avntg/avntg_settings.h"
 #include "base/call_delayed.h"
 #include "base/random.h"
 #include "base/unixtime.h"
@@ -5046,6 +5048,13 @@ void ApiWrap::sendMessage(
 		textWithTags.text,
 		TextUtilities::ConvertTextTagsToEntities(textWithTags.tags)
 	};
+	if (!commandOnly && AvnTg::Settings::instance().aiAutoDotOnSend()) {
+		const auto trimmed = left.text.trimmed();
+		if (!trimmed.isEmpty() && !trimmed.startsWith('/')) {
+			left.text = QString::fromStdString(
+				AvnTg::ApplyAutoDotOnSend(left.text.toStdString()));
+		}
+	}
 	auto prepareFlags = Ui::ItemTextOptions(
 		history,
 		_session->user()).flags;

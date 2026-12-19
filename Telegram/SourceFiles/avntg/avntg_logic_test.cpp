@@ -87,6 +87,7 @@ int main() {
 	Expect(ApplyAutoDotOnSend("Хорошо)") == "Хорошо)", "auto-dot preserves closing paren");
 	Expect(ApplyAutoDotOnSend("Грустно(") == "Грустно(", "auto-dot preserves opening paren");
 	Expect(ApplyAutoDotOnSend("   ") == "", "auto-dot returns empty on whitespace");
+	Expect(ApplyAutoDotOnSend("Привет мир\n  ") == "Привет мир.", "auto-dot trims trailing newline and appends period");
 
 	// 4. Ghost Mode explicit reveal warnings
 	const auto sendWarn = DescribeGhostReveal(GhostAction::SendMessage);

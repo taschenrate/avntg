@@ -133,6 +133,7 @@ private:
 	void notifyAll();
 
 	bool _loaded = false;
+	QString _loadedFromDir;
 	bool _showChannelsFolder = false;
 	bool _showInlineUsername = true;
 	bool _hideStories = true;

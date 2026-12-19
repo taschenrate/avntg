@@ -28,6 +28,7 @@ public:
 	explicit AiAssistantCard(QWidget *parent);
 
 	void onDraftChanged(const QString &draft);
+	void togglePanel(const QString &currentDraft);
 	void resetDraft();
 
 	[[nodiscard]] bool isCardVisible() const;
@@ -35,6 +36,7 @@ public:
 
 	[[nodiscard]] rpl::producer<QString> applyRequested() const;
 	[[nodiscard]] rpl::producer<QString> sendRequested() const;
+	[[nodiscard]] rpl::producer<> openSettingsRequested() const;
 	[[nodiscard]] rpl::producer<> visibilityOrHeightChanged() const;
 
 protected:
@@ -42,9 +44,10 @@ protected:
 	void resizeEvent(QResizeEvent *e) override;
 
 private:
-	void triggerRequest();
+	void triggerRequest(bool force = false);
 	void selectTheme(const QString &themeId);
 	void updateThemeButtons();
+	void updateConfigureButton();
 	void setCardShown(bool shown);
 	void setStatus(const QString &text);
 	void layoutControls();
@@ -62,11 +65,13 @@ private:
 	object_ptr<Ui::FlatLabel> _status;
 	object_ptr<Ui::IconButton> _close;
 	object_ptr<Ui::InputField> _editor;
+	object_ptr<Ui::RoundButton> _configure;
 	object_ptr<Ui::RoundButton> _apply;
 	object_ptr<Ui::RoundButton> _send;
 
 	rpl::event_stream<QString> _applyRequested;
 	rpl::event_stream<QString> _sendRequested;
+	rpl::event_stream<> _openSettingsRequested;
 	rpl::event_stream<> _visibilityOrHeightChanged;
 
 };

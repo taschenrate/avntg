@@ -14,6 +14,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_news_feed.h"
 #include "api/api_sending.h"
 #include "apiwrap.h"
+#include "avntg/avntg_ghost.h"
+#include "avntg/avntg_logic.h"
+#include "avntg/avntg_settings.h"
 #include "base/call_delayed.h"
 #include "base/event_filter.h"
 #include "boxes/peers/edit_peer_permissions_box.h"
@@ -2522,12 +2525,27 @@ void ChatWidget::send(Api::SendOptions options) {
 	if (intercepted) {
 		return;
 	}
-	sendTextWithTags(
-		_composeControls->getTextWithAppliedMarkdown(),
-		true,
-		options,
-		nullptr,
-		true);
+	auto textWithTags = _composeControls->getTextWithAppliedMarkdown();
+	const auto trimmed = textWithTags.text.trimmed();
+	if (AvnTg::Settings::instance().aiAutoDotOnSend()
+		&& !trimmed.isEmpty()
+		&& !trimmed.startsWith('/')) {
+		textWithTags.text = QString::fromStdString(
+			AvnTg::ApplyAutoDotOnSend(textWithTags.text.toStdString()));
+	}
+	AvnTg::Ghost::ConfirmAction(
+		controller()->uiShow(),
+		AvnTg::GhostAction::SendMessage,
+		[weak = base::make_weak(this), textWithTags, options] {
+			if (const auto strong = weak.get()) {
+				strong->sendTextWithTags(
+					textWithTags,
+					true,
+					options,
+					nullptr,
+					true);
+			}
+		});
 }
 
 void ChatWidget::supportInitAutocomplete() {

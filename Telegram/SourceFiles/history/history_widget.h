@@ -998,6 +998,7 @@ private:
 	bool _cmdStartShown = false;
 	object_ptr<Ui::InputField> _field;
 	base::unique_qptr<AvnTg::AiAssistantCard> _avntgAiCard;
+	base::unique_qptr<Ui::RoundButton> _avntgAiToggle;
 	std::unique_ptr<HistoryView::Controls::RichDraftPreview> _richDraftPreview;
 	const std::unique_ptr<HistoryView::Controls::ComposeAiRewrite> _aiRewrite;
 	base::unique_qptr<Ui::RpWidget> _fieldDisabled;

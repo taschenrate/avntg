@@ -86,7 +86,8 @@ constexpr auto kMaxDebounceMs = 1000;
 
 Settings &Settings::instance() {
 	static Settings instance;
-	if (!instance._loaded) {
+	if (!instance._loaded
+		|| (!cWorkingDir().isEmpty() && instance._loadedFromDir != cWorkingDir())) {
 		instance.load();
 	}
 	return instance;
@@ -127,6 +128,7 @@ void Settings::saveApiKey() const {
 
 void Settings::load() {
 	_loaded = true;
+	_loadedFromDir = cWorkingDir();
 	loadApiKey();
 
 	auto file = QFile(configFilePath());

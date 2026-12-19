@@ -89,7 +89,7 @@ namespace {
 [[nodiscard]] std::string_view TrimTrailingSpacesAndTabs(std::string_view text) {
 	while (!text.empty()) {
 		const auto last = static_cast<unsigned char>(text.back());
-		if (last == ' ' || last == '\t' || last == '\r') {
+		if (last == ' ' || last == '\t' || last == '\r' || last == '\n') {
 			text.remove_suffix(1);
 		} else {
 			break;

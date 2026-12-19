@@ -155,6 +155,14 @@ TopBarWidget::TopBarWidget(
 		refreshLang();
 	}, lifetime());
 
+	rpl::merge(
+		AvnTg::Settings::instance().streamerChanged(),
+		AvnTg::Settings::instance().changes()
+	) | rpl::on_next([=] {
+		_titleNameVersion = -1;
+		update();
+	}, lifetime());
+
 	_forward->setClickedCallback([=] { _forwardSelection.fire({}); });
 	_forward->setWidthChangedCallback([=] { updateControlsGeometry(); });
 	_sendNow->setClickedCallback([=] { _sendNowSelection.fire({}); });
