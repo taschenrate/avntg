@@ -400,12 +400,14 @@ ChatFilters::ChatFilters(not_null<Session*> owner)
 : _owner(owner)
 , _moreChatsTimer([=] { checkLoadMoreChatsLists(); }) {
 	_list.emplace_back();
-	ensureAvnTgFilters();
 	AvnTg::Settings::instance().filtersChanged(
 	) | rpl::on_next([=] {
 		refreshAvnTgFilters();
 	}, _avntgLifetime);
-	crl::on_main(&owner->session(), [=] { load(); });
+	crl::on_main(&owner->session(), [=] {
+		refreshAvnTgFilters();
+		load();
+	});
 }
 
 ChatFilters::~ChatFilters() = default;
@@ -601,9 +603,9 @@ bool ChatFilters::ensureAvnTgFilters() {
 		const auto id = item.id();
 		const auto it = ranges::find(_list, id, &ChatFilter::id);
 		if (it == end(_list)) {
-			applyInsert(std::move(item), insertPos);
+			applyInsert(std::move(item), std::min(insertPos, int(_list.size())));
 			changed = true;
-		} else if (int(it - begin(_list)) != insertPos) {
+		} else if (insertPos < int(_list.size()) && int(it - begin(_list)) != insertPos) {
 			std::swap(*it, *(begin(_list) + insertPos));
 			changed = true;
 		}
@@ -824,7 +826,7 @@ bool ChatFilters::applyChange(ChatFilter &filter, ChatFilter &&updated) {
 	filter = std::move(updated);
 	auto entryToRefreshHeight = (Dialogs::Entry*)(nullptr);
 	if (rulesChanged) {
-		const auto filterList = _owner->chatsFilters().chatsList(id);
+		const auto filterList = chatsList(id);
 		const auto areTagsEnabled = tagsEnabled();
 		const auto tagsExistence = [&](not_null<Dialogs::Row*> row) {
 			return (!areTagsEnabled || entryToRefreshHeight)
@@ -865,7 +867,7 @@ bool ChatFilters::applyChange(ChatFilter &filter, ChatFilter &&updated) {
 		}
 	}
 	if (pinnedChanged) {
-		const auto filterList = _owner->chatsFilters().chatsList(id);
+		const auto filterList = chatsList(id);
 		filterList->pinned()->applyList(filter.pinned());
 	}
 	if (chatlistChanged) {
