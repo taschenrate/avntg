@@ -40,6 +40,15 @@ public:
 	[[nodiscard]] bool videoAutoPlay() const;
 	void setVideoAutoPlay(bool value);
 
+	[[nodiscard]] QString bgMode() const;
+	void setBgMode(const QString &mode);
+
+	[[nodiscard]] QString bgStaticId() const;
+	void setBgStaticId(const QString &id);
+
+	[[nodiscard]] QString bgAnimatedId() const;
+	void setBgAnimatedId(const QString &id);
+
 	[[nodiscard]] bool ghostMode() const;
 	void setGhostMode(bool value);
 
@@ -123,6 +132,7 @@ public:
 	[[nodiscard]] rpl::producer<> coldArchiveChanged() const;
 	[[nodiscard]] rpl::producer<> ghostChanged() const;
 	[[nodiscard]] rpl::producer<> aiChanged() const;
+	[[nodiscard]] rpl::producer<> backgroundChanged() const;
 
 private:
 	Settings();
@@ -139,6 +149,10 @@ private:
 	bool _hideStories = true;
 	bool _localSearchFirst = true;
 	bool _videoAutoPlay = false;
+
+	QString _bgMode = u"static"_q;
+	QString _bgStaticId = u"01_smoked_glass_waves"_q;
+	QString _bgAnimatedId = u"amber_matrix"_q;
 
 	bool _ghostMode = false;
 	bool _ghostHideOnline = true;
@@ -171,6 +185,7 @@ private:
 	rpl::event_stream<> _coldArchiveChanged;
 	rpl::event_stream<> _ghostChanged;
 	rpl::event_stream<> _aiChanged;
+	rpl::event_stream<> _backgroundChanged;
 
 };
 

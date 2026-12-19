@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "settings/sections/settings_chat.h"
 
+#include "avntg/settings_avntg.h"
 #include "base/platform/base_platform_info.h"
 #include "base/timer_rpl.h"
 #include "boxes/peers/edit_peer_color_box.h"
@@ -851,6 +852,11 @@ void BuildChatBackgroundSection(SectionBuilder &builder) {
 				: SearchEntryCheckIcon::Unchecked,
 		};
 	});
+
+	builder.addSkip();
+	builder.addDivider();
+	builder.addSkip();
+	AddAvnTgBackgroundControls(builder);
 }
 
 void BuildChatListQuickActionSection(SectionBuilder &builder) {

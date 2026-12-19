@@ -158,6 +158,22 @@ void Settings::load() {
 		_videoAutoPlay = ui.value(u"videoAutoPlay"_q).toBool(false);
 	}
 
+	const auto bg = root.value(u"background"_q).toObject();
+	if (!bg.isEmpty()) {
+		const auto mode = bg.value(u"mode"_q).toString(_bgMode);
+		if (mode == u"static"_q || mode == u"animated"_q || mode == u"theme"_q) {
+			_bgMode = mode;
+		}
+		const auto staticId = bg.value(u"staticId"_q).toString();
+		if (!staticId.isEmpty()) {
+			_bgStaticId = staticId;
+		}
+		const auto animatedId = bg.value(u"animatedId"_q).toString();
+		if (!animatedId.isEmpty()) {
+			_bgAnimatedId = animatedId;
+		}
+	}
+
 	const auto ghost = root.value(u"ghost"_q).toObject();
 	if (!ghost.isEmpty()) {
 		_ghostMode = ghost.value(u"enabled"_q).toBool(_ghostMode);
@@ -234,6 +250,12 @@ void Settings::save() const {
 	ui.insert(u"localSearchFirst"_q, _localSearchFirst);
 	ui.insert(u"videoAutoPlay"_q, _videoAutoPlay);
 	root.insert(u"ui"_q, ui);
+
+	auto bg = QJsonObject();
+	bg.insert(u"mode"_q, _bgMode);
+	bg.insert(u"staticId"_q, _bgStaticId);
+	bg.insert(u"animatedId"_q, _bgAnimatedId);
+	root.insert(u"background"_q, bg);
 
 	auto ghost = QJsonObject();
 	ghost.insert(u"enabled"_q, _ghostMode);
@@ -336,6 +358,51 @@ void Settings::setVideoAutoPlay(bool value) {
 	}
 	_videoAutoPlay = value;
 	save();
+	_changes.fire({});
+}
+
+QString Settings::bgMode() const {
+	return _bgMode;
+}
+
+void Settings::setBgMode(const QString &mode) {
+	if (mode != u"static"_q && mode != u"animated"_q && mode != u"theme"_q) {
+		return;
+	}
+	if (_bgMode == mode) {
+		return;
+	}
+	_bgMode = mode;
+	save();
+	_backgroundChanged.fire({});
+	_changes.fire({});
+}
+
+QString Settings::bgStaticId() const {
+	return _bgStaticId;
+}
+
+void Settings::setBgStaticId(const QString &id) {
+	if (id.isEmpty() || _bgStaticId == id) {
+		return;
+	}
+	_bgStaticId = id;
+	save();
+	_backgroundChanged.fire({});
+	_changes.fire({});
+}
+
+QString Settings::bgAnimatedId() const {
+	return _bgAnimatedId;
+}
+
+void Settings::setBgAnimatedId(const QString &id) {
+	if (id.isEmpty() || _bgAnimatedId == id) {
+		return;
+	}
+	_bgAnimatedId = id;
+	save();
+	_backgroundChanged.fire({});
 	_changes.fire({});
 }
 
@@ -777,6 +844,7 @@ void Settings::notifyAll() {
 	_coldArchiveChanged.fire({});
 	_ghostChanged.fire({});
 	_aiChanged.fire({});
+	_backgroundChanged.fire({});
 	_changes.fire({});
 }
 
@@ -802,6 +870,10 @@ rpl::producer<> Settings::ghostChanged() const {
 
 rpl::producer<> Settings::aiChanged() const {
 	return _aiChanged.events();
+}
+
+rpl::producer<> Settings::backgroundChanged() const {
+	return _backgroundChanged.events();
 }
 
 } // namespace AvnTg

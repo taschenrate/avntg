@@ -271,6 +271,8 @@ PRIVATE
     avntg/avntg_logic.h
     avntg/avntg_settings.cpp
     avntg/avntg_settings.h
+    avntg/avntg_wallpapers.cpp
+    avntg/avntg_wallpapers.h
     avntg/settings_avntg.cpp
     avntg/settings_avntg.h
     api/api_stories.cpp

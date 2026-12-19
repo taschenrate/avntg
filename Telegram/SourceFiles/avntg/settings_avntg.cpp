@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "avntg/avntg_cold_archive_box.h"
 #include "avntg/avntg_ghost.h"
 #include "avntg/avntg_settings.h"
+#include "avntg/avntg_wallpapers.h"
 #include "core/application.h"
 #include "core/core_settings.h"
 #include "core/file_utilities.h"
@@ -357,6 +358,11 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 	builder.addSkip();
 	builder.addDivider();
 	builder.addSkip();
+	AddAvnTgBackgroundControls(builder);
+
+	builder.addSkip();
+	builder.addDivider();
+	builder.addSkip();
 	builder.addSubsectionTitle({
 		.id = u"avntg/ghost"_q,
 		.title = rpl::single(u"Скрытие активности (Ghost Mode)"_q),
@@ -569,6 +575,122 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 });
 
 } // namespace
+
+void AddAvnTgBackgroundControls(Builder::SectionBuilder &builder) {
+	const auto controller = builder.controller();
+	builder.addSubsectionTitle({
+		.id = u"avntg/bg"_q,
+		.title = rpl::single(u"Фон чатов AvnTG — Анимация и Обои"_q),
+		.keywords = { u"фон"_q, u"обои"_q, u"анимация"_q, u"терминал"_q, u"matrix"_q, u"логи"_q },
+	});
+	builder.addButton({
+		.id = u"avntg/bg/mode"_q,
+		.title = rpl::single(u"Режим фона"_q),
+		.icon = { &st::menuIconManage },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().backgroundChanged()
+		) | rpl::map([] {
+			return ::AvnTg::BackgroundModeTitle(::AvnTg::Settings::instance().bgMode());
+		}),
+		.onClick = [=] {
+			static const auto kModes = std::vector<QString>{
+				u"animated"_q,
+				u"static"_q,
+				u"theme"_q,
+			};
+			static const auto kLabels = std::vector<QString>{
+				u"Анимированный (живой фон)"_q,
+				u"Статические обои AvnTG (20)"_q,
+				u"Стандартный фон темы Telegram"_q,
+			};
+			const auto cur = ::AvnTg::Settings::instance().bgMode();
+			const auto it = std::find(kModes.begin(), kModes.end(), cur);
+			const auto idx = (it != kModes.end()) ? int(it - kModes.begin()) : 1;
+			controller->show(Box(SingleChoiceBox, SingleChoiceBoxArgs{
+				.title = rpl::single(u"Режим фона чатов"_q),
+				.options = kLabels,
+				.initialSelection = idx,
+				.callback = [=](int selected) {
+					if (selected >= 0 && selected < int(kModes.size())) {
+						::AvnTg::Settings::instance().setBgMode(kModes[selected]);
+					}
+				},
+			}));
+		},
+	});
+	builder.addButton({
+		.id = u"avntg/bg/animated"_q,
+		.title = rpl::single(u"Анимированные фоны (4)"_q),
+		.icon = { &st::menuIconBot },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().backgroundChanged()
+		) | rpl::map([] {
+			return ::AvnTg::AnimatedWallpaperTitle(::AvnTg::Settings::instance().bgAnimatedId());
+		}),
+		.onClick = [=] {
+			const auto &list = ::AvnTg::AnimatedWallpapers();
+			auto labels = std::vector<QString>();
+			labels.reserve(list.size());
+			const auto cur = ::AvnTg::Settings::instance().bgAnimatedId();
+			auto idx = 0;
+			for (size_t i = 0; i < list.size(); ++i) {
+				labels.push_back(list[i].title);
+				if (list[i].id == cur) {
+					idx = int(i);
+				}
+			}
+			controller->show(Box(SingleChoiceBox, SingleChoiceBoxArgs{
+				.title = rpl::single(u"Анимированные фоны"_q),
+				.options = labels,
+				.initialSelection = idx,
+				.callback = [=](int selected) {
+					const auto &items = ::AvnTg::AnimatedWallpapers();
+					if (selected >= 0 && selected < int(items.size())) {
+						auto &s = ::AvnTg::Settings::instance();
+						s.setBgAnimatedId(items[selected].id);
+						s.setBgMode(u"animated"_q);
+					}
+				},
+			}));
+		},
+	});
+	builder.addButton({
+		.id = u"avntg/bg/static"_q,
+		.title = rpl::single(u"Статические обои AvnTG (20)"_q),
+		.icon = { &st::menuIconPhoto },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().backgroundChanged()
+		) | rpl::map([] {
+			return ::AvnTg::StaticWallpaperTitle(::AvnTg::Settings::instance().bgStaticId());
+		}),
+		.onClick = [=] {
+			const auto &list = ::AvnTg::StaticWallpapers();
+			auto labels = std::vector<QString>();
+			labels.reserve(list.size());
+			const auto cur = ::AvnTg::Settings::instance().bgStaticId();
+			auto idx = 0;
+			for (size_t i = 0; i < list.size(); ++i) {
+				labels.push_back(list[i].title);
+				if (list[i].id == cur) {
+					idx = int(i);
+				}
+			}
+			controller->show(Box(SingleChoiceBox, SingleChoiceBoxArgs{
+				.title = rpl::single(u"Статические обои AvnTG"_q),
+				.options = labels,
+				.initialSelection = idx,
+				.callback = [=](int selected) {
+					const auto &items = ::AvnTg::StaticWallpapers();
+					if (selected >= 0 && selected < int(items.size())) {
+						auto &s = ::AvnTg::Settings::instance();
+						s.setBgStaticId(items[selected].id);
+						s.setBgMode(u"static"_q);
+					}
+				},
+			}));
+		},
+	});
+}
 
 Type AvnTgId() {
 	return AvnTg::Id();

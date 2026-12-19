@@ -181,6 +181,10 @@ jobs:
           if (Test-Path $modulesDir) {
             Copy-Item $modulesDir (Join-Path $distDir "modules") -Recurse
           }
+          $wallpapersDir = Join-Path $env:TBUILD "$($env:REPO_NAME)\Telegram\Resources\avntg_wallpapers"
+          if (Test-Path $wallpapersDir) {
+            Copy-Item $wallpapersDir (Join-Path $distDir "avntg_wallpapers") -Recurse
+          }
           Compress-Archive -Path "$distDir\*" -DestinationPath (Join-Path $env:GITHUB_WORKSPACE "AvnTG-win64-portable.zip") -Force
 
       - name: Upload AvnTG-win64-portable.zip.

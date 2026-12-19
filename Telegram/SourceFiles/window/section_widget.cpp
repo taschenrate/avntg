@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/section_widget.h"
 
+#include "avntg/avntg_wallpapers.h"
 #include "boxes/premium_preview_box.h"
 #include "core/application.h"
 #include "data/data_changes.h"
@@ -244,6 +245,11 @@ AbstractSectionWidget::AbstractSectionWidget(
 	}) | rpl::flatten_latest() | rpl::on_next([=] {
 		update();
 	}, lifetime());
+
+	AvnTg::BackgroundEngine::instance().repaintRequests(
+	) | rpl::on_next([=] {
+		update();
+	}, lifetime());
 }
 
 Main::Session &AbstractSectionWidget::session() const {
@@ -393,6 +399,9 @@ void SectionWidget::PaintBackground(
 		QSize fill,
 		QRect clip,
 		bool paused) {
+	if (AvnTg::BackgroundEngine::instance().paint(p, fill, clip, paused)) {
+		return;
+	}
 	const auto &background = theme->background();
 	if (background.colorForFill) {
 		p.fillRect(clip, *background.colorForFill);

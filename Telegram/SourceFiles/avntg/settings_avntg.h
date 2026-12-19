@@ -11,8 +11,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/settings_type.h"
 
 namespace Settings {
+namespace Builder {
+class SectionBuilder;
+} // namespace Builder
 
 [[nodiscard]] Type AvnTgId();
+void AddAvnTgBackgroundControls(Builder::SectionBuilder &builder);
 
 class AvnTg final : public Section<AvnTg> {
 public:
