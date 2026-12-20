@@ -543,7 +543,7 @@ HistoryWidget::HistoryWidget(
 	}, _avntgAiCard->lifetime());
 	_avntgAiCard->openSettingsRequested(
 	) | rpl::on_next([=] {
-		controller()->showSettings(Settings::AvnTgId());
+		controller->showSettings(Settings::AvnTgId());
 	}, _avntgAiCard->lifetime());
 	_avntgAiCard->visibilityOrHeightChanged(
 	) | rpl::on_next([=] {
