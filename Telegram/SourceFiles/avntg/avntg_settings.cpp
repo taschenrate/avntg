@@ -838,6 +838,45 @@ bool Settings::importConfigFromFile(
 	return true;
 }
 
+void Settings::resetToDefaults() {
+	_showChannelsFolder = false;
+	_showInlineUsername = true;
+	_hideStories = true;
+	_localSearchFirst = true;
+	_videoAutoPlay = false;
+
+	_bgMode = u"static"_q;
+	_bgStaticId = u"01_smoked_glass_waves"_q;
+	_bgAnimatedId = u"amber_matrix"_q;
+
+	_ghostMode = false;
+	_ghostHideOnline = true;
+	_ghostHideRead = true;
+	_ghostHideTyping = true;
+	_ghostWarnBeforeReveal = true;
+
+	_streamerMode = false;
+	_streamerShowMessages = true;
+	_streamerShowNicknames = true;
+
+	_coldArchiveHidden = false;
+	_coldArchivePinHash.clear();
+	_frozenPeers.clear();
+	_activeOpenedFrozenPeer = 0;
+
+	_aiEnabled = true;
+	_aiProvider = u"gemini"_q;
+	_aiEndpoint.clear();
+	_aiModel = u"gemini-2.0-flash"_q;
+	_aiDebounceMs = kDefaultDebounceMs;
+	_aiAutoDotOnSend = true;
+	_aiActiveThemeId = u"punctuation"_q;
+	_aiThemes = DefaultAiThemes();
+
+	save();
+	notifyAll();
+}
+
 void Settings::notifyAll() {
 	_filtersChanged.fire({});
 	_streamerChanged.fire({});

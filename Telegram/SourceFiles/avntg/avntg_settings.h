@@ -24,6 +24,7 @@ public:
 
 	void load();
 	void save() const;
+	void resetToDefaults();
 
 	[[nodiscard]] bool showChannelsFolder() const;
 	void setShowChannelsFolder(bool value);

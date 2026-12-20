@@ -81,36 +81,36 @@ constexpr auto kMatrixGlyphCount = int(sizeof(kMatrixGlyphs) - 1);
 
 const std::vector<WallpaperOption> &StaticWallpapers() {
 	static const auto kList = std::vector<WallpaperOption>{
-		{ u"01_smoked_glass_waves"_q, u"01_smoked_glass_waves.jpg"_q, u"01. Smoked Glass Waves"_q },
-		{ u"02_obsidian_ember_mist"_q, u"02_obsidian_ember_mist.jpg"_q, u"02. Obsidian Ember Mist"_q },
-		{ u"03_neon_topographic"_q, u"03_neon_topographic.jpg"_q, u"03. Neon Topographic Lines"_q },
-		{ u"04_obsidian_crystal"_q, u"04_obsidian_crystal.jpg"_q, u"04. Faceted Obsidian Crystal"_q },
-		{ u"05_subtle_pattern"_q, u"05_subtle_pattern.jpg"_q, u"05. AvnTG Subtle Pattern"_q },
-		{ u"06_carbon_aurora"_q, u"06_carbon_aurora.jpg"_q, u"06. Dark Carbon & Amber Aurora"_q },
-		{ u"07_dark_orange_eclipse"_q, u"07_dark_orange_eclipse.jpg"_q, u"07. Dark Orange Eclipse"_q },
-		{ u"08_amber_terminal_rain"_q, u"08_amber_terminal_rain.jpg"_q, u"08. Amber Terminal Rain"_q },
-		{ u"09_syntax_code_flow"_q, u"09_syntax_code_flow.jpg"_q, u"09. Syntax Code Flow"_q },
-		{ u"10_hex_signal_grid"_q, u"10_hex_signal_grid.jpg"_q, u"10. Hex Dump & Signal Grid"_q },
-		{ u"11_obsidian_circuit"_q, u"11_obsidian_circuit.jpg"_q, u"11. Obsidian Circuit Board"_q },
-		{ u"12_neural_constellation"_q, u"12_neural_constellation.jpg"_q, u"12. Neural Data Constellation"_q },
-		{ u"13_wireframe_grid"_q, u"13_wireframe_grid.jpg"_q, u"13. Wireframe Vector Grid"_q },
-		{ u"14_obsidian_kintsugi"_q, u"14_obsidian_kintsugi.jpg"_q, u"14. Obsidian Kintsugi"_q },
-		{ u"15_smoked_glass_ripples"_q, u"15_smoked_glass_ripples.jpg"_q, u"15. Smoked Glass Ripples"_q },
-		{ u"16_velvet_copper_silk"_q, u"16_velvet_copper_silk.jpg"_q, u"16. Velvet Copper Silk"_q },
-		{ u"17_rainy_night_glass"_q, u"17_rainy_night_glass.jpg"_q, u"17. Rainy Night Amber Glass"_q },
-		{ u"18_obsidian_ink_peaks"_q, u"18_obsidian_ink_peaks.jpg"_q, u"18. Obsidian Ink Peaks"_q },
-		{ u"19_brushed_titanium"_q, u"19_brushed_titanium.jpg"_q, u"19. Brushed Titanium & Ember"_q },
-		{ u"20_abyssal_nebula"_q, u"20_abyssal_nebula.jpg"_q, u"20. Abyssal Amber Nebula"_q },
+		{ u"01_smoked_glass_waves"_q, u"01_smoked_glass_waves.jpg"_q, u"01. Smoked Glass Waves"_q, u"01. Smoked Glass"_q },
+		{ u"02_obsidian_ember_mist"_q, u"02_obsidian_ember_mist.jpg"_q, u"02. Obsidian Ember Mist"_q, u"02. Ember Mist"_q },
+		{ u"03_neon_topographic"_q, u"03_neon_topographic.jpg"_q, u"03. Neon Topographic Lines"_q, u"03. Topographic"_q },
+		{ u"04_obsidian_crystal"_q, u"04_obsidian_crystal.jpg"_q, u"04. Faceted Obsidian Crystal"_q, u"04. Crystal"_q },
+		{ u"05_subtle_pattern"_q, u"05_subtle_pattern.jpg"_q, u"05. AvnTG Subtle Pattern"_q, u"05. Subtle Pattern"_q },
+		{ u"06_carbon_aurora"_q, u"06_carbon_aurora.jpg"_q, u"06. Dark Carbon & Amber Aurora"_q, u"06. Carbon Aurora"_q },
+		{ u"07_dark_orange_eclipse"_q, u"07_dark_orange_eclipse.jpg"_q, u"07. Dark Orange Eclipse"_q, u"07. Eclipse"_q },
+		{ u"08_amber_terminal_rain"_q, u"08_amber_terminal_rain.jpg"_q, u"08. Amber Terminal Rain"_q, u"08. Terminal Rain"_q },
+		{ u"09_syntax_code_flow"_q, u"09_syntax_code_flow.jpg"_q, u"09. Syntax Code Flow"_q, u"09. Syntax Flow"_q },
+		{ u"10_hex_signal_grid"_q, u"10_hex_signal_grid.jpg"_q, u"10. Hex Dump & Signal Grid"_q, u"10. Hex & Signal"_q },
+		{ u"11_obsidian_circuit"_q, u"11_obsidian_circuit.jpg"_q, u"11. Obsidian Circuit Board"_q, u"11. Circuit Board"_q },
+		{ u"12_neural_constellation"_q, u"12_neural_constellation.jpg"_q, u"12. Neural Data Constellation"_q, u"12. Neural Net"_q },
+		{ u"13_wireframe_grid"_q, u"13_wireframe_grid.jpg"_q, u"13. Wireframe Vector Grid"_q, u"13. Wireframe"_q },
+		{ u"14_obsidian_kintsugi"_q, u"14_obsidian_kintsugi.jpg"_q, u"14. Obsidian Kintsugi"_q, u"14. Kintsugi"_q },
+		{ u"15_smoked_glass_ripples"_q, u"15_smoked_glass_ripples.jpg"_q, u"15. Smoked Glass Ripples"_q, u"15. Glass Ripples"_q },
+		{ u"16_velvet_copper_silk"_q, u"16_velvet_copper_silk.jpg"_q, u"16. Velvet Copper Silk"_q, u"16. Copper Silk"_q },
+		{ u"17_rainy_night_glass"_q, u"17_rainy_night_glass.jpg"_q, u"17. Rainy Night Amber Glass"_q, u"17. Rainy Glass"_q },
+		{ u"18_obsidian_ink_peaks"_q, u"18_obsidian_ink_peaks.jpg"_q, u"18. Obsidian Ink Peaks"_q, u"18. Ink Peaks"_q },
+		{ u"19_brushed_titanium"_q, u"19_brushed_titanium.jpg"_q, u"19. Brushed Titanium & Ember"_q, u"19. Titanium"_q },
+		{ u"20_abyssal_nebula"_q, u"20_abyssal_nebula.jpg"_q, u"20. Abyssal Amber Nebula"_q, u"20. Abyssal Nebula"_q },
 	};
 	return kList;
 }
 
 const std::vector<WallpaperOption> &AnimatedWallpapers() {
 	static const auto kList = std::vector<WallpaperOption>{
-		{ u"amber_matrix"_q, {}, u"Amber Matrix (падающие символы)"_q },
-		{ u"terminal_logs"_q, {}, u"Terminal Logs (бегущие логи)"_q },
-		{ u"hex_signal"_q, {}, u"Hex & Signal (осциллограф и hex)"_q },
-		{ u"floating_embers"_q, {}, u"Floating Embers (искры поверх обоев)"_q },
+		{ u"amber_matrix"_q, {}, u"Amber Matrix (падающие символы)"_q, u"Amber Matrix"_q },
+		{ u"terminal_logs"_q, {}, u"Terminal Logs (бегущие логи)"_q, u"Terminal Logs"_q },
+		{ u"hex_signal"_q, {}, u"Hex & Signal (осциллограф и hex)"_q, u"Hex & Signal"_q },
+		{ u"floating_embers"_q, {}, u"Floating Embers (искры поверх обоев)"_q, u"Floating Embers"_q },
 	};
 	return kList;
 }
@@ -124,6 +124,15 @@ QString StaticWallpaperTitle(const QString &id) {
 	return StaticWallpapers().front().title;
 }
 
+QString StaticWallpaperShortTitle(const QString &id) {
+	for (const auto &item : StaticWallpapers()) {
+		if (item.id == id) {
+			return item.shortTitle;
+		}
+	}
+	return StaticWallpapers().front().shortTitle;
+}
+
 QString AnimatedWallpaperTitle(const QString &id) {
 	for (const auto &item : AnimatedWallpapers()) {
 		if (item.id == id) {
@@ -133,13 +142,22 @@ QString AnimatedWallpaperTitle(const QString &id) {
 	return AnimatedWallpapers().front().title;
 }
 
+QString AnimatedWallpaperShortTitle(const QString &id) {
+	for (const auto &item : AnimatedWallpapers()) {
+		if (item.id == id) {
+			return item.shortTitle;
+		}
+	}
+	return AnimatedWallpapers().front().shortTitle;
+}
+
 QString BackgroundModeTitle(const QString &mode) {
 	if (mode == u"animated"_q) {
 		return u"Анимированный"_q;
 	} else if (mode == u"static"_q) {
-		return u"Статические обои"_q;
+		return u"Статика (20)"_q;
 	}
-	return u"Фон темы Telegram"_q;
+	return u"Тема Telegram"_q;
 }
 
 BackgroundEngine &BackgroundEngine::instance() {

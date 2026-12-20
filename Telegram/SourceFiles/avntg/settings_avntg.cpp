@@ -72,6 +72,49 @@ template <typename Getter>
 	}) | rpl::distinct_until_changed();
 }
 
+template <typename Getter, typename Setter>
+Ui::SettingsButton *AddToggle(
+		SectionBuilder &builder,
+		QString id,
+		QString title,
+		const style::icon *icon,
+		QStringList keywords,
+		rpl::producer<bool> producer,
+		Getter &&currentValue,
+		Setter &&applyValue,
+		rpl::producer<bool> shown = rpl::producer<bool>()) {
+	const auto button = builder.addButton({
+		.id = std::move(id),
+		.title = rpl::single(std::move(title)),
+		.icon = { icon },
+		.toggled = std::move(producer),
+		.keywords = std::move(keywords),
+		.shown = std::move(shown),
+	});
+	if (button) {
+		button->toggledChanges(
+		) | rpl::filter([currentValue](bool checked) {
+			return checked != currentValue();
+		}) | rpl::on_next([applyValue](bool checked) {
+			applyValue(checked);
+		}, button->lifetime());
+	}
+	return button;
+}
+
+[[nodiscard]] QString AiConnectionLabel() {
+	const auto &s = ::AvnTg::Settings::instance();
+	if (s.aiApiKey().trimmed().isEmpty()) {
+		return u"Не настроен"_q;
+	}
+	return u"%1 • %2"_q.arg(s.aiProvider(), s.aiModel());
+}
+
+[[nodiscard]] QString ColdArchiveCountLabel() {
+	const auto count = int(::AvnTg::Settings::instance().frozenPeers().size());
+	return (count == 0) ? u"0 чатов"_q : QString::number(count);
+}
+
 void ShowAiCredentialsBox(not_null<Window::SessionController*> controller) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		auto &s = ::AvnTg::Settings::instance();
@@ -179,30 +222,41 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 	const auto container = builder.container();
 
 	builder.addSkip();
+	AddAvnTgBackgroundControls(builder);
+
+	builder.addSkip();
 	builder.addSubsectionTitle({
 		.id = u"avntg/ai"_q,
-		.title = rpl::single(u"AI-ассистент ввода (zero-retention)"_q),
-		.keywords = { u"ai"_q, u"gemini"_q, u"groq"_q, u"openai"_q, u"пунктуация"_q },
+		.title = rpl::single(u"Авто-точка и AI-редактор"_q),
+		.keywords = { u"точка"_q, u"авто"_q, u"ai"_q, u"gemini"_q, u"groq"_q, u"openai"_q, u"пунктуация"_q },
 	});
+	AddToggle(
+		builder,
+		u"avntg/ai/autodot"_q,
+		u"Авто-точка при отправке"_q,
+		&st::menuIconEdit,
+		{ u"авто-точка"_q, u"точка"_q, u"dot"_q },
+		ReactiveFlag([](const auto &s) { return s.aiAutoDotOnSend(); }),
+		[] { return ::AvnTg::Settings::instance().aiAutoDotOnSend(); },
+		[](bool value) { ::AvnTg::Settings::instance().setAiAutoDotOnSend(value); });
+	AddToggle(
+		builder,
+		u"avntg/ai/enabled"_q,
+		u"AI-редактор над полем ввода (кнопка AI)"_q,
+		&st::menuIconBot,
+		{ u"ai"_q, u"редактор"_q, u"подсказка"_q },
+		ReactiveFlag([](const auto &s) { return s.aiEnabled(); }),
+		[] { return ::AvnTg::Settings::instance().aiEnabled(); },
+		[](bool value) { ::AvnTg::Settings::instance().setAiEnabled(value); });
 	builder.addButton({
-		.id = u"avntg/ai/enabled"_q,
-		.title = rpl::single(u"Включить AI-подсказку над полем ввода"_q),
-		.icon = { &st::menuIconBot },
-		.toggled = ReactiveFlag([](const auto &s) { return s.aiEnabled(); }),
-		.onClick = [=] {
-			auto &s = ::AvnTg::Settings::instance();
-			s.setAiEnabled(!s.aiEnabled());
-		},
-	});
-	builder.addButton({
-		.id = u"avntg/ai/autodot"_q,
-		.title = rpl::single(u"Авто-точка при отправке"_q),
-		.icon = { &st::menuIconEdit },
-		.toggled = ReactiveFlag([](const auto &s) { return s.aiAutoDotOnSend(); }),
-		.onClick = [=] {
-			auto &s = ::AvnTg::Settings::instance();
-			s.setAiAutoDotOnSend(!s.aiAutoDotOnSend());
-		},
+		.id = u"avntg/ai/credentials"_q,
+		.title = rpl::single(u"Подключение AI (модель и ключ)"_q),
+		.icon = { &st::menuIconLock },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().aiChanged()
+		) | rpl::map([] { return AiConnectionLabel(); }),
+		.onClick = [=] { ShowAiCredentialsBox(controller); },
+		.shown = ReactiveFlag([](const auto &s) { return s.aiEnabled(); }),
 	});
 	builder.addButton({
 		.id = u"avntg/ai/provider"_q,
@@ -233,18 +287,14 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 				},
 			}));
 		},
-	});
-	builder.addButton({
-		.id = u"avntg/ai/credentials"_q,
-		.title = rpl::single(u"Модель, Endpoint и API-ключ"_q),
-		.icon = { &st::menuIconLock },
-		.onClick = [=] { ShowAiCredentialsBox(controller); },
+		.shown = ReactiveFlag([](const auto &s) { return s.aiEnabled(); }),
 	});
 	builder.addButton({
 		.id = u"avntg/ai/prompts"_q,
-		.title = rpl::single(u"Редактировать промпты 4 тем"_q),
+		.title = rpl::single(u"Промпты 4 тем"_q),
 		.icon = { &st::menuIconEdit },
 		.onClick = [=] { ShowAiPromptEditorBox(controller); },
+		.shown = ReactiveFlag([](const auto &s) { return s.aiEnabled(); }),
 	});
 	builder.addButton({
 		.id = u"avntg/ai/debounce"_q,
@@ -282,6 +332,7 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 				},
 			}));
 		},
+		.shown = ReactiveFlag([](const auto &s) { return s.aiEnabled(); }),
 	});
 	builder.addButton({
 		.id = u"avntg/ai/ping"_q,
@@ -295,130 +346,86 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 				return;
 			}
 			controller->showToast(u"Проверка соединения с AI..."_q);
-			client->testConnection([=](bool ok, int ms, QString detail) {
+			client->testConnection(crl::guard(container, [=](bool ok, int ms, QString detail) {
 				controller->showToast(ok
 					? u"AI OK (%1 мс): %2"_q.arg(ms).arg(detail)
 					: u"Ошибка AI: %1"_q.arg(detail));
-			});
+			}));
 		},
+		.shown = ReactiveFlag([](const auto &s) { return s.aiEnabled(); }),
 	});
-
 	builder.addSkip();
-	builder.addDivider();
+	builder.addDividerText(rpl::single(
+		u"Авто-точка добавляет точку в конце сообщения при отправке (кроме команд / и знаков препинания) и не требует API-ключа. API-ключ AI шифруется через Windows DPAPI."_q));
+
 	builder.addSkip();
 	builder.addSubsectionTitle({
 		.id = u"avntg/folders"_q,
 		.title = rpl::single(u"Папки и интерфейс"_q),
-		.keywords = { u"папки"_q, u"каналы"_q, u"username"_q, u"stories"_q },
+		.keywords = { u"папки"_q, u"каналы"_q, u"username"_q, u"stories"_q, u"видео"_q, u"поиск"_q },
 	});
-	builder.addButton({
-		.id = u"avntg/folders/top"_q,
-		.title = rpl::single(u"Папки сверху над чатами (иначе сбоку)"_q),
-		.icon = { &st::menuIconShowInFolder },
-		.toggled = rpl::single(
+	AddToggle(
+		builder,
+		u"avntg/folders/top"_q,
+		u"Папки сверху над чатами"_q,
+		&st::menuIconShowInFolder,
+		{ u"папки"_q, u"сверху"_q, u"сбоку"_q },
+		rpl::single(
 			Core::App().settings().chatFiltersHorizontal()
-		) | rpl::then(Core::App().settings().chatFiltersHorizontalChanges()),
-		.onClick = [=] {
+		) | rpl::then(
+			Core::App().settings().chatFiltersHorizontalChanges()
+		) | rpl::distinct_until_changed(),
+		[] { return Core::App().settings().chatFiltersHorizontal(); },
+		[](bool value) {
 			auto &core = Core::App().settings();
-			core.setChatFiltersHorizontal(!core.chatFiltersHorizontal());
+			core.setChatFiltersHorizontal(value);
 			Core::App().saveSettingsDelayed();
-		},
-	});
-	builder.addButton({
-		.id = u"avntg/folders/channels"_q,
-		.title = rpl::single(u"Показывать папку «Каналы»"_q),
-		.icon = { &st::menuIconTagFilter },
-		.toggled = ReactiveFlag([](const auto &s) { return s.showChannelsFolder(); }),
-		.onClick = [=] {
-			auto &s = ::AvnTg::Settings::instance();
-			s.setShowChannelsFolder(!s.showChannelsFolder());
-		},
-	});
-	builder.addButton({
-		.id = u"avntg/ui/username"_q,
-		.title = rpl::single(u"Показывать @username рядом с именем"_q),
-		.icon = { &st::menuIconProfile },
-		.toggled = ReactiveFlag([](const auto &s) { return s.showInlineUsername(); }),
-		.onClick = [=] {
-			auto &s = ::AvnTg::Settings::instance();
-			s.setShowInlineUsername(!s.showInlineUsername());
-		},
-	});
-	builder.addButton({
-		.id = u"avntg/ui/stories"_q,
-		.title = rpl::single(u"Отключить и скрыть Истории (Stories)"_q),
-		.icon = { &st::menuIconStealth },
-		.toggled = ReactiveFlag([](const auto &s) { return s.hideStories(); }),
-		.onClick = [=] {
-			auto &s = ::AvnTg::Settings::instance();
-			s.setHideStories(!s.hideStories());
-		},
-	});
-
-	builder.addSkip();
-	builder.addDivider();
-	builder.addSkip();
-	AddAvnTgBackgroundControls(builder);
-
-	builder.addSkip();
-	builder.addDivider();
-	builder.addSkip();
-	builder.addSubsectionTitle({
-		.id = u"avntg/ghost"_q,
-		.title = rpl::single(u"Скрытие активности (Ghost Mode)"_q),
-		.keywords = { u"ghost"_q, u"невидимка"_q, u"онлайн"_q, u"чтение"_q },
-	});
-	builder.addButton({
-		.id = u"avntg/ghost/enabled"_q,
-		.title = rpl::single(u"Режим скрытия активности"_q),
-		.icon = { &st::menuIconStealth },
-		.toggled = ReactiveFlag([](const auto &s) { return s.ghostMode(); }),
-		.onClick = [=] {
-			auto &s = ::AvnTg::Settings::instance();
-			s.setGhostMode(!s.ghostMode());
-			::AvnTg::Ghost::ResetSessionWarnings();
-		},
-	});
-	builder.addButton({
-		.id = u"avntg/ghost/online"_q,
-		.title = rpl::single(u"Скрывать статус «в сети»"_q),
-		.icon = { &st::menuIconStealthLocked },
-		.toggled = ReactiveFlag([](const auto &s) { return s.ghostHideOnline(); }),
-		.onClick = [=] {
-			auto &s = ::AvnTg::Settings::instance();
-			s.setGhostHideOnline(!s.ghostHideOnline());
-		},
-	});
-	builder.addButton({
-		.id = u"avntg/ghost/read"_q,
-		.title = rpl::single(u"Не отправлять автопрочтение сообщений"_q),
-		.icon = { &st::menuIconStealthLocked },
-		.toggled = ReactiveFlag([](const auto &s) { return s.ghostHideRead(); }),
-		.onClick = [=] {
-			auto &s = ::AvnTg::Settings::instance();
-			s.setGhostHideRead(!s.ghostHideRead());
-		},
-	});
-	builder.addButton({
-		.id = u"avntg/ghost/typing"_q,
-		.title = rpl::single(u"Скрывать «печатает...»"_q),
-		.icon = { &st::menuIconStealthLocked },
-		.toggled = ReactiveFlag([](const auto &s) { return s.ghostHideTyping(); }),
-		.onClick = [=] {
-			auto &s = ::AvnTg::Settings::instance();
-			s.setGhostHideTyping(!s.ghostHideTyping());
-		},
-	});
-	builder.addButton({
-		.id = u"avntg/ghost/warn"_q,
-		.title = rpl::single(u"Предупреждать о действиях, раскрывающих активность"_q),
-		.icon = { &st::menuIconInfo },
-		.toggled = ReactiveFlag([](const auto &s) { return s.ghostWarnBeforeReveal(); }),
-		.onClick = [=] {
-			auto &s = ::AvnTg::Settings::instance();
-			s.setGhostWarnBeforeReveal(!s.ghostWarnBeforeReveal());
-		},
-	});
+		});
+	AddToggle(
+		builder,
+		u"avntg/folders/channels"_q,
+		u"Показывать папку «Каналы»"_q,
+		&st::menuIconTagFilter,
+		{ u"каналы"_q, u"папки"_q },
+		ReactiveFlag([](const auto &s) { return s.showChannelsFolder(); }),
+		[] { return ::AvnTg::Settings::instance().showChannelsFolder(); },
+		[](bool value) { ::AvnTg::Settings::instance().setShowChannelsFolder(value); });
+	AddToggle(
+		builder,
+		u"avntg/ui/username"_q,
+		u"Показывать @username рядом с именем"_q,
+		&st::menuIconProfile,
+		{ u"username"_q, u"ник"_q },
+		ReactiveFlag([](const auto &s) { return s.showInlineUsername(); }),
+		[] { return ::AvnTg::Settings::instance().showInlineUsername(); },
+		[](bool value) { ::AvnTg::Settings::instance().setShowInlineUsername(value); });
+	AddToggle(
+		builder,
+		u"avntg/ui/stories"_q,
+		u"Скрыть Истории (Stories)"_q,
+		&st::menuIconStealth,
+		{ u"stories"_q, u"истории"_q },
+		ReactiveFlag([](const auto &s) { return s.hideStories(); }),
+		[] { return ::AvnTg::Settings::instance().hideStories(); },
+		[](bool value) { ::AvnTg::Settings::instance().setHideStories(value); });
+	AddToggle(
+		builder,
+		u"avntg/media/video"_q,
+		u"Автовоспроизведение видео"_q,
+		&st::menuIconGif,
+		{ u"видео"_q, u"автовоспроизведение"_q },
+		ReactiveFlag([](const auto &s) { return s.videoAutoPlay(); }),
+		[] { return ::AvnTg::Settings::instance().videoAutoPlay(); },
+		[](bool value) { ::AvnTg::Settings::instance().setVideoAutoPlay(value); });
+	AddToggle(
+		builder,
+		u"avntg/search/local"_q,
+		u"Локальный поиск по умолчанию"_q,
+		&st::menuIconSearch,
+		{ u"поиск"_q, u"локальный"_q },
+		ReactiveFlag([](const auto &s) { return s.localSearchFirst(); }),
+		[] { return ::AvnTg::Settings::instance().localSearchFirst(); },
+		[](bool value) { ::AvnTg::Settings::instance().setLocalSearchFirst(value); });
 
 	builder.addSkip();
 	builder.addDivider();
@@ -428,39 +435,101 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 		.title = rpl::single(u"Режим стримера"_q),
 		.keywords = { u"streamer"_q, u"стрим"_q, u"конфиденциальность"_q },
 	});
-	builder.addButton({
-		.id = u"avntg/streamer/enabled"_q,
-		.title = rpl::single(u"Режим стримера (скрывать конфиденциальную инфу)"_q),
-		.icon = { &st::menuIconLock },
-		.toggled = ReactiveFlag([](const auto &s) { return s.streamerMode(); }),
-		.onClick = [=] {
-			auto &s = ::AvnTg::Settings::instance();
-			s.setStreamerMode(!s.streamerMode());
-		},
-	});
-	builder.addButton({
-		.id = u"avntg/streamer/messages"_q,
-		.title = rpl::single(u"Показывать сообщения в открытом чате"_q),
-		.icon = { &st::menuIconShowInChat },
-		.toggled = ReactiveFlag([](const auto &s) { return s.streamerShowMessages(); }),
-		.onClick = [=] {
-			auto &s = ::AvnTg::Settings::instance();
-			s.setStreamerShowMessages(!s.streamerShowMessages());
-		},
-	});
-	builder.addButton({
-		.id = u"avntg/streamer/nicknames"_q,
-		.title = rpl::single(u"Показывать ники/имена собеседников"_q),
-		.icon = { &st::menuIconProfile },
-		.toggled = ReactiveFlag([](const auto &s) { return s.streamerShowNicknames(); }),
-		.onClick = [=] {
-			auto &s = ::AvnTg::Settings::instance();
-			s.setStreamerShowNicknames(!s.streamerShowNicknames());
-		},
-	});
+	AddToggle(
+		builder,
+		u"avntg/streamer/enabled"_q,
+		u"Режим стримера"_q,
+		&st::menuIconLock,
+		{ u"streamer"_q, u"стрим"_q },
+		ReactiveFlag([](const auto &s) { return s.streamerMode(); }),
+		[] { return ::AvnTg::Settings::instance().streamerMode(); },
+		[](bool value) { ::AvnTg::Settings::instance().setStreamerMode(value); });
+	AddToggle(
+		builder,
+		u"avntg/streamer/messages"_q,
+		u"Показывать сообщения в открытом чате"_q,
+		&st::menuIconShowInChat,
+		{ u"сообщения"_q, u"стрим"_q },
+		ReactiveFlag([](const auto &s) { return s.streamerShowMessages(); }),
+		[] { return ::AvnTg::Settings::instance().streamerShowMessages(); },
+		[](bool value) { ::AvnTg::Settings::instance().setStreamerShowMessages(value); },
+		ReactiveFlag([](const auto &s) { return s.streamerMode(); }));
+	AddToggle(
+		builder,
+		u"avntg/streamer/nicknames"_q,
+		u"Показывать ники/имена собеседников"_q,
+		&st::menuIconProfile,
+		{ u"ники"_q, u"имена"_q, u"стрим"_q },
+		ReactiveFlag([](const auto &s) { return s.streamerShowNicknames(); }),
+		[] { return ::AvnTg::Settings::instance().streamerShowNicknames(); },
+		[](bool value) { ::AvnTg::Settings::instance().setStreamerShowNicknames(value); },
+		ReactiveFlag([](const auto &s) { return s.streamerMode(); }));
+	builder.addSkip();
+	builder.addDividerText(rpl::single(
+		u"В режиме стримера всегда скрываются @username, телефоны, превью других чатов, Архив и автозагрузка медиа."_q));
 
 	builder.addSkip();
-	builder.addDivider();
+	builder.addSubsectionTitle({
+		.id = u"avntg/ghost"_q,
+		.title = rpl::single(u"Скрытие активности (Ghost Mode)"_q),
+		.keywords = { u"ghost"_q, u"невидимка"_q, u"онлайн"_q, u"чтение"_q },
+	});
+	AddToggle(
+		builder,
+		u"avntg/ghost/enabled"_q,
+		u"Режим скрытия активности"_q,
+		&st::menuIconStealth,
+		{ u"ghost"_q, u"невидимка"_q },
+		ReactiveFlag([](const auto &s) { return s.ghostMode(); }),
+		[] { return ::AvnTg::Settings::instance().ghostMode(); },
+		[](bool value) {
+			::AvnTg::Settings::instance().setGhostMode(value);
+			::AvnTg::Ghost::ResetSessionWarnings();
+		});
+	AddToggle(
+		builder,
+		u"avntg/ghost/online"_q,
+		u"Скрывать статус «в сети»"_q,
+		&st::menuIconStealthLocked,
+		{ u"онлайн"_q, u"в сети"_q },
+		ReactiveFlag([](const auto &s) { return s.ghostHideOnline(); }),
+		[] { return ::AvnTg::Settings::instance().ghostHideOnline(); },
+		[](bool value) { ::AvnTg::Settings::instance().setGhostHideOnline(value); },
+		ReactiveFlag([](const auto &s) { return s.ghostMode(); }));
+	AddToggle(
+		builder,
+		u"avntg/ghost/read"_q,
+		u"Не отправлять автопрочтение"_q,
+		&st::menuIconStealthLocked,
+		{ u"чтение"_q, u"прочитано"_q },
+		ReactiveFlag([](const auto &s) { return s.ghostHideRead(); }),
+		[] { return ::AvnTg::Settings::instance().ghostHideRead(); },
+		[](bool value) { ::AvnTg::Settings::instance().setGhostHideRead(value); },
+		ReactiveFlag([](const auto &s) { return s.ghostMode(); }));
+	AddToggle(
+		builder,
+		u"avntg/ghost/typing"_q,
+		u"Скрывать «печатает...»"_q,
+		&st::menuIconStealthLocked,
+		{ u"печатает"_q, u"typing"_q },
+		ReactiveFlag([](const auto &s) { return s.ghostHideTyping(); }),
+		[] { return ::AvnTg::Settings::instance().ghostHideTyping(); },
+		[](bool value) { ::AvnTg::Settings::instance().setGhostHideTyping(value); },
+		ReactiveFlag([](const auto &s) { return s.ghostMode(); }));
+	AddToggle(
+		builder,
+		u"avntg/ghost/warn"_q,
+		u"Предупреждать перед раскрытием"_q,
+		&st::menuIconInfo,
+		{ u"предупреждение"_q, u"раскрытие"_q },
+		ReactiveFlag([](const auto &s) { return s.ghostWarnBeforeReveal(); }),
+		[] { return ::AvnTg::Settings::instance().ghostWarnBeforeReveal(); },
+		[](bool value) { ::AvnTg::Settings::instance().setGhostWarnBeforeReveal(value); },
+		ReactiveFlag([](const auto &s) { return s.ghostMode(); }));
+	builder.addSkip();
+	builder.addDividerText(rpl::single(
+		u"При действиях, которые раскрывают активность (отправка, прочтение, реакция), AvnTG покажет предупреждение с точным списком того, что станет видно."_q));
+
 	builder.addSkip();
 	builder.addSubsectionTitle({
 		.id = u"avntg/archive"_q,
@@ -468,55 +537,35 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 		.keywords = { u"archive"_q, u"архив"_q, u"заморозка"_q },
 	});
 	builder.addButton({
-		.id = u"avntg/archive/hidden"_q,
-		.title = rpl::single(u"Спрятать закреп суб-архива в Архиве"_q),
-		.icon = { &st::menuIconArchive },
-		.toggled = ReactiveFlag([](const auto &s) { return s.coldArchiveHidden(); }),
-		.onClick = [=] {
-			auto &s = ::AvnTg::Settings::instance();
-			s.setColdArchiveHidden(!s.coldArchiveHidden());
-		},
-	});
-	builder.addButton({
-		.id = u"avntg/archive/pin"_q,
-		.title = rpl::single(u"Установить/сбросить PIN суб-архива"_q),
-		.icon = { &st::menuIconLock },
-		.onClick = [=] { ShowPinConfigBox(controller); },
-	});
-	builder.addButton({
 		.id = u"avntg/archive/open"_q,
 		.title = rpl::single(u"Открыть суб-архив"_q),
 		.icon = { &st::menuIconArchiveOpen },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().coldArchiveChanged()
+		) | rpl::map([] { return ColdArchiveCountLabel(); }),
 		.onClick = [=] { ::AvnTg::ShowColdArchive(controller); },
 	});
-
-	builder.addSkip();
-	builder.addDivider();
-	builder.addSkip();
-	builder.addSubsectionTitle({
-		.id = u"avntg/media"_q,
-		.title = rpl::single(u"Медиа и поиск"_q),
-		.keywords = { u"видео"_q, u"поиск"_q, u"локальный"_q },
-	});
+	AddToggle(
+		builder,
+		u"avntg/archive/hidden"_q,
+		u"Спрятать закреп суб-архива в Архиве"_q,
+		&st::menuIconArchive,
+		{ u"архив"_q, u"спрятать"_q },
+		ReactiveFlag([](const auto &s) { return s.coldArchiveHidden(); }),
+		[] { return ::AvnTg::Settings::instance().coldArchiveHidden(); },
+		[](bool value) { ::AvnTg::Settings::instance().setColdArchiveHidden(value); });
 	builder.addButton({
-		.id = u"avntg/media/video"_q,
-		.title = rpl::single(u"Автовоспроизведение видео (выкл. по умолчанию)"_q),
-		.icon = { &st::menuIconGif },
-		.toggled = ReactiveFlag([](const auto &s) { return s.videoAutoPlay(); }),
-		.onClick = [=] {
-			auto &s = ::AvnTg::Settings::instance();
-			s.setVideoAutoPlay(!s.videoAutoPlay());
-		},
-	});
-	builder.addButton({
-		.id = u"avntg/search/local"_q,
-		.title = rpl::single(u"Локальный поиск по умолчанию (+ кнопка сервера)"_q),
-		.icon = { &st::menuIconSearch },
-		.toggled = ReactiveFlag([](const auto &s) { return s.localSearchFirst(); }),
-		.onClick = [=] {
-			auto &s = ::AvnTg::Settings::instance();
-			s.setLocalSearchFirst(!s.localSearchFirst());
-		},
+		.id = u"avntg/archive/pin"_q,
+		.title = rpl::single(u"PIN суб-архива"_q),
+		.icon = { &st::menuIconLock },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().coldArchiveChanged()
+		) | rpl::map([] {
+			return ::AvnTg::Settings::instance().coldArchivePinHash().isEmpty()
+				? u"Выкл"_q
+				: u"Установлен"_q;
+		}),
+		.onClick = [=] { ShowPinConfigBox(controller); },
 	});
 
 	builder.addSkip();
@@ -524,8 +573,8 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 	builder.addSkip();
 	builder.addSubsectionTitle({
 		.id = u"avntg/config"_q,
-		.title = rpl::single(u"Конфигурация (avntg_config.json)"_q),
-		.keywords = { u"export"_q, u"import"_q, u"config"_q, u"json"_q },
+		.title = rpl::single(u"Конфигурация и сброс"_q),
+		.keywords = { u"export"_q, u"import"_q, u"config"_q, u"json"_q, u"сброс"_q },
 	});
 	builder.addButton({
 		.id = u"avntg/config/export"_q,
@@ -571,6 +620,24 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 				}));
 		},
 	});
+	builder.addButton({
+		.id = u"avntg/config/reset"_q,
+		.title = rpl::single(u"Сбросить настройки AvnTG"_q),
+		.icon = { &st::menuIconRestore },
+		.onClick = [=] {
+			controller->show(Ui::MakeConfirmBox({
+				.text = u"Сбросить все настройки AvnTG к значениям по умолчанию? API-ключ AI сохранится."_q,
+				.confirmed = [=](Fn<void()> close) {
+					::AvnTg::Settings::instance().resetToDefaults();
+					::AvnTg::Ghost::ResetSessionWarnings();
+					controller->showToast(u"Настройки AvnTG сброшены"_q);
+					close();
+				},
+				.confirmText = rpl::single(u"Сбросить"_q),
+				.confirmStyle = &st::attentionBoxButton,
+			}));
+		},
+	});
 	builder.addSkip();
 });
 
@@ -613,6 +680,8 @@ void AddAvnTgBackgroundControls(Builder::SectionBuilder &builder) {
 				.callback = [=](int selected) {
 					if (selected >= 0 && selected < int(kModes.size())) {
 						::AvnTg::Settings::instance().setBgMode(kModes[selected]);
+						controller->showToast(
+							u"Режим фона: %1"_q.arg(::AvnTg::BackgroundModeTitle(kModes[selected])));
 					}
 				},
 			}));
@@ -625,7 +694,7 @@ void AddAvnTgBackgroundControls(Builder::SectionBuilder &builder) {
 		.label = rpl::single(rpl::empty) | rpl::then(
 			::AvnTg::Settings::instance().backgroundChanged()
 		) | rpl::map([] {
-			return ::AvnTg::AnimatedWallpaperTitle(::AvnTg::Settings::instance().bgAnimatedId());
+			return ::AvnTg::AnimatedWallpaperShortTitle(::AvnTg::Settings::instance().bgAnimatedId());
 		}),
 		.onClick = [=] {
 			const auto &list = ::AvnTg::AnimatedWallpapers();
@@ -649,6 +718,7 @@ void AddAvnTgBackgroundControls(Builder::SectionBuilder &builder) {
 						auto &s = ::AvnTg::Settings::instance();
 						s.setBgAnimatedId(items[selected].id);
 						s.setBgMode(u"animated"_q);
+						controller->showToast(u"Фон: %1"_q.arg(items[selected].shortTitle));
 					}
 				},
 			}));
@@ -656,12 +726,12 @@ void AddAvnTgBackgroundControls(Builder::SectionBuilder &builder) {
 	});
 	builder.addButton({
 		.id = u"avntg/bg/static"_q,
-		.title = rpl::single(u"Статические обои AvnTG (20)"_q),
+		.title = rpl::single(u"Статические обои (20)"_q),
 		.icon = { &st::menuIconPhoto },
 		.label = rpl::single(rpl::empty) | rpl::then(
 			::AvnTg::Settings::instance().backgroundChanged()
 		) | rpl::map([] {
-			return ::AvnTg::StaticWallpaperTitle(::AvnTg::Settings::instance().bgStaticId());
+			return ::AvnTg::StaticWallpaperShortTitle(::AvnTg::Settings::instance().bgStaticId());
 		}),
 		.onClick = [=] {
 			const auto &list = ::AvnTg::StaticWallpapers();
@@ -685,11 +755,15 @@ void AddAvnTgBackgroundControls(Builder::SectionBuilder &builder) {
 						auto &s = ::AvnTg::Settings::instance();
 						s.setBgStaticId(items[selected].id);
 						s.setBgMode(u"static"_q);
+						controller->showToast(u"Обои: %1"_q.arg(items[selected].shortTitle));
 					}
 				},
 			}));
 		},
 	});
+	builder.addSkip();
+	builder.addDividerText(rpl::single(
+		u"Живые фоны работают на ~25 FPS и автоматически ставятся на паузу при сворачивании. Пресет Floating Embers рисует искры поверх выбранной статической обоины."_q));
 }
 
 Type AvnTgId() {

@@ -28,13 +28,16 @@ struct WallpaperOption {
 	QString id;
 	QString filename;
 	QString title;
+	QString shortTitle;
 
 };
 
 [[nodiscard]] const std::vector<WallpaperOption> &StaticWallpapers();
 [[nodiscard]] const std::vector<WallpaperOption> &AnimatedWallpapers();
 [[nodiscard]] QString StaticWallpaperTitle(const QString &id);
+[[nodiscard]] QString StaticWallpaperShortTitle(const QString &id);
 [[nodiscard]] QString AnimatedWallpaperTitle(const QString &id);
+[[nodiscard]] QString AnimatedWallpaperShortTitle(const QString &id);
 [[nodiscard]] QString BackgroundModeTitle(const QString &mode);
 
 class BackgroundEngine final {
