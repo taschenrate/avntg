@@ -725,6 +725,46 @@ void AddAvnTgBackgroundControls(Builder::SectionBuilder &builder) {
 		},
 	});
 	builder.addButton({
+		.id = u"avntg/bg/anim_scale"_q,
+		.title = rpl::single(u"Размер символов и частиц"_q),
+		.icon = { &st::menuIconEdit },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().backgroundChanged()
+		) | rpl::map([] {
+			return u"%1%"_q.arg(::AvnTg::Settings::instance().bgAnimScale());
+		}),
+		.onClick = [=] {
+			static const auto kScales = std::array<int, 6>{ 75, 100, 125, 150, 175, 200 };
+			static const auto kLabels = std::vector<QString>{
+				u"75% (мельче)"_q,
+				u"100% (стандарт)"_q,
+				u"125% (крупнее)"_q,
+				u"150% (большой)"_q,
+				u"175% (очень большой)"_q,
+				u"200% (максимум)"_q,
+			};
+			const auto cur = ::AvnTg::Settings::instance().bgAnimScale();
+			auto idx = 1;
+			for (size_t i = 0; i < kScales.size(); ++i) {
+				if (kScales[i] == cur) {
+					idx = int(i);
+					break;
+				}
+			}
+			controller->show(Box(SingleChoiceBox, SingleChoiceBoxArgs{
+				.title = rpl::single(u"Размер элементов анимации"_q),
+				.options = kLabels,
+				.initialSelection = idx,
+				.callback = [=](int selected) {
+					if (selected >= 0 && selected < int(kScales.size())) {
+						::AvnTg::Settings::instance().setBgAnimScale(kScales[selected]);
+						controller->showToast(u"Размер анимации: %1%"_q.arg(kScales[selected]));
+					}
+				},
+			}));
+		},
+	});
+	builder.addButton({
 		.id = u"avntg/bg/static"_q,
 		.title = rpl::single(u"Статические обои (20)"_q),
 		.icon = { &st::menuIconPhoto },

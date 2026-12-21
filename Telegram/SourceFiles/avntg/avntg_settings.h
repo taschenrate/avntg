@@ -50,6 +50,9 @@ public:
 	[[nodiscard]] QString bgAnimatedId() const;
 	void setBgAnimatedId(const QString &id);
 
+	[[nodiscard]] int bgAnimScale() const;
+	void setBgAnimScale(int percent);
+
 	[[nodiscard]] bool ghostMode() const;
 	void setGhostMode(bool value);
 
@@ -154,6 +157,7 @@ private:
 	QString _bgMode = u"static"_q;
 	QString _bgStaticId = u"01_smoked_glass_waves"_q;
 	QString _bgAnimatedId = u"amber_matrix"_q;
+	int _bgAnimScale = 100;
 
 	bool _ghostMode = false;
 	bool _ghostHideOnline = true;

@@ -58,14 +58,15 @@ private:
 		QSize fill,
 		QRect clip,
 		const QString &id);
-	void paintAmberMatrix(QPainter &p, QSize fill, float64 t);
-	void paintTerminalLogs(QPainter &p, QSize fill, float64 t);
-	void paintHexSignal(QPainter &p, QSize fill, float64 t);
+	void paintAmberMatrix(QPainter &p, QSize fill, float64 t, float64 scale);
+	void paintTerminalLogs(QPainter &p, QSize fill, float64 t, float64 scale);
+	void paintHexSignal(QPainter &p, QSize fill, float64 t, float64 scale);
 	void paintFloatingEmbers(
 		QPainter &p,
 		QSize fill,
 		QRect clip,
-		float64 t);
+		float64 t,
+		float64 scale);
 
 	base::Timer _tickTimer;
 	crl::time _lastPaintMs = 0;

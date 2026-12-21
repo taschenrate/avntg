@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 #include <QtGui/QFont>
+#include <QtGui/QFontMetrics>
 #include <QtGui/QLinearGradient>
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
@@ -43,20 +44,21 @@ constexpr auto kMaxDtSec = 0.1;
 	return (Hash32(x) & 0xFFFFFFU) / float64(0x1000000U);
 }
 
-[[nodiscard]] QFont MakeMonoFont(int pixelSize) {
+[[nodiscard]] QFont MakeMonoFont(int pixelSize, bool bold = false) {
 	auto font = QFont(u"Consolas"_q);
 	font.setStyleHint(QFont::Monospace);
 	font.setPixelSize(pixelSize);
+	font.setBold(bold);
 	return font;
 }
 
 [[nodiscard]] float64 EdgeWeight(float64 nx) {
 	const auto dist = std::abs(nx - 0.5) * 2.0;
-	if (dist >= 0.40) {
+	if (dist >= 0.42) {
 		return 1.0;
 	}
-	const auto k = dist / 0.40;
-	return 0.26 + 0.74 * (k * k);
+	const auto k = dist / 0.42;
+	return 0.42 + 0.58 * (k * k);
 }
 
 constexpr std::array<const char*, 12> kLogMessages = {
@@ -326,21 +328,31 @@ bool BackgroundEngine::paint(
 
 	p.save();
 	p.setClipRect(clip, Qt::IntersectClip);
+	const auto userScale = std::clamp(settings.bgAnimScale(), 75, 200) / 100.0;
+	const auto autoBoost = std::clamp(
+		std::min(fill.width(), fill.height()) / 720.0,
+		1.0,
+		1.55);
+	const auto scale = userScale * autoBoost;
 	const auto animId = settings.bgAnimatedId();
 	if (animId == u"terminal_logs"_q) {
-		paintTerminalLogs(p, fill, _animTimeSec);
+		paintTerminalLogs(p, fill, _animTimeSec, scale);
 	} else if (animId == u"hex_signal"_q) {
-		paintHexSignal(p, fill, _animTimeSec);
+		paintHexSignal(p, fill, _animTimeSec, scale);
 	} else if (animId == u"floating_embers"_q) {
-		paintFloatingEmbers(p, fill, clip, _animTimeSec);
+		paintFloatingEmbers(p, fill, clip, _animTimeSec, scale);
 	} else {
-		paintAmberMatrix(p, fill, _animTimeSec);
+		paintAmberMatrix(p, fill, _animTimeSec, scale);
 	}
 	p.restore();
 	return true;
 }
 
-void BackgroundEngine::paintAmberMatrix(QPainter &p, QSize fill, float64 t) {
+void BackgroundEngine::paintAmberMatrix(
+		QPainter &p,
+		QSize fill,
+		float64 t,
+		float64 scale) {
 	const auto w = fill.width();
 	const auto h = fill.height();
 	auto grad = QLinearGradient(0, 0, 0, h);
@@ -349,35 +361,37 @@ void BackgroundEngine::paintAmberMatrix(QPainter &p, QSize fill, float64 t) {
 	grad.setColorAt(1.0, QColor(13, 10, 9));
 	p.fillRect(QRect(QPoint(), fill), grad);
 
-	constexpr auto kColStep = 22;
-	constexpr auto kRowStep = 16;
-	const auto cols = std::max(1, (w + kColStep - 1) / kColStep);
-	p.setFont(MakeMonoFont(11));
+	const auto fontPx = std::clamp(int(std::lround(18.0 * scale)), 12, 46);
+	const auto colStep = std::max(20, int(std::lround(30.0 * scale)));
+	const auto rowStep = std::max(16, int(std::lround(24.0 * scale)));
+	const auto cols = std::max(1, (w + colStep - 1) / colStep);
+	const auto speedBoost = std::sqrt(scale);
+	p.setFont(MakeMonoFont(fontPx, true));
 
 	for (auto c = 0; c < cols; ++c) {
 		const auto seed = uint32(c * 2654435761U + 1013U);
-		const auto x = c * kColStep + 4;
-		const auto edge = EdgeWeight((x + 6.0) / std::max(1, w));
-		const auto speed = 26.0 + HashUnit(seed + 1U) * 38.0;
+		const auto x = c * colStep + 6;
+		const auto edge = EdgeWeight((x + fontPx * 0.5) / std::max(1, w));
+		const auto speed = (30.0 + HashUnit(seed + 1U) * 42.0) * speedBoost;
 		const auto trail = 8 + int(HashUnit(seed + 2U) * 9.0);
-		const auto cycleH = float64(h + trail * kRowStep + 140);
+		const auto cycleH = float64(h + trail * rowStep + 140);
 		const auto headY = std::fmod(
 			t * speed + HashUnit(seed + 3U) * cycleH,
 			cycleH) - 40.0;
 
 		for (auto i = 0; i < trail; ++i) {
-			const auto y = int(headY - i * kRowStep);
-			if (y < -kRowStep || y > h + kRowStep) {
+			const auto y = int(headY - i * rowStep);
+			if (y < -rowStep || y > h + rowStep) {
 				continue;
 			}
 			const auto fade = 1.0 - (float64(i) / trail);
 			const auto baseAlpha = (i == 0)
-				? 135.0
-				: (16.0 + fade * 62.0);
-			const auto alpha = std::clamp(int(baseAlpha * edge), 4, 150);
+				? 195.0
+				: (32.0 + fade * 88.0);
+			const auto alpha = std::clamp(int(baseAlpha * edge), 10, 210);
 			const auto color = (i == 0)
-				? QColor(255, 168, 76, alpha)
-				: QColor(235, 102, 18, alpha);
+				? QColor(255, 186, 98, alpha)
+				: QColor(245, 114, 24, alpha);
 			const auto tick = uint32(t * 4.5 + i * 3 + c * 7);
 			const auto glyphIdx = int(Hash32(seed + tick * 31U) % kMatrixGlyphCount);
 			p.setPen(color);
@@ -386,28 +400,37 @@ void BackgroundEngine::paintAmberMatrix(QPainter &p, QSize fill, float64 t) {
 	}
 }
 
-void BackgroundEngine::paintTerminalLogs(QPainter &p, QSize fill, float64 t) {
+void BackgroundEngine::paintTerminalLogs(
+		QPainter &p,
+		QSize fill,
+		float64 t,
+		float64 scale) {
 	const auto w = fill.width();
 	const auto h = fill.height();
 	p.fillRect(QRect(QPoint(), fill), QColor(8, 8, 11));
-	p.setPen(QColor(255, 110, 24, 7));
-	for (auto y = 0; y < h; y += 3) {
+	const auto scanStep = std::max(3, int(std::lround(4.0 * scale)));
+	p.setPen(QColor(255, 110, 24, 10));
+	for (auto y = 0; y < h; y += scanStep) {
 		p.drawLine(0, y, w, y);
 	}
 
-	constexpr auto kLineH = 20;
-	const auto speed = 18.0;
+	const auto fontPx = std::clamp(int(std::lround(16.0 * scale)), 11, 40);
+	const auto font = MakeMonoFont(fontPx, false);
+	const auto boldFont = MakeMonoFont(fontPx, true);
+	const auto metrics = QFontMetrics(font);
+	const auto lineH = std::max(20, int(std::lround(29.0 * scale)));
+	const auto marginX = std::max(16, int(std::lround(24.0 * scale)));
+	const auto speed = 20.0 * std::sqrt(scale);
 	const auto totalOffset = t * speed;
-	const auto firstIdx = int(std::floor(totalOffset / kLineH));
-	const auto subY = std::fmod(totalOffset, float64(kLineH));
-	const auto visibleLines = h / kLineH + 3;
-	p.setFont(MakeMonoFont(10));
+	const auto firstIdx = int(std::floor(totalOffset / lineH));
+	const auto subY = std::fmod(totalOffset, float64(lineH));
+	const auto visibleLines = h / lineH + 3;
 
 	const auto totalSecBase = 3600 * 12 + int(t);
 	for (auto i = 0; i < visibleLines; ++i) {
 		const auto lineIdx = firstIdx + i;
-		const auto y = int(i * kLineH - subY) + 14;
-		if (y < -kLineH || y > h + kLineH) {
+		const auto y = int(i * lineH - subY) + fontPx + 4;
+		if (y < -lineH || y > h + lineH) {
 			continue;
 		}
 		const auto hVal = Hash32(uint32(lineIdx * 7919 + 42));
@@ -416,62 +439,90 @@ void BackgroundEngine::paintTerminalLogs(QPainter &p, QSize fill, float64 t) {
 		const auto hh = sec / 3600;
 		const auto mm = (sec % 3600) / 60;
 		const auto ss = sec % 60;
-		const auto line = u"%1:%2:%3  %4  #%5"_q
+		const auto ts = u"%1:%2:%3  "_q
 			.arg(hh, 2, 10, QChar('0'))
 			.arg(mm, 2, 10, QChar('0'))
-			.arg(ss, 2, 10, QChar('0'))
+			.arg(ss, 2, 10, QChar('0'));
+		const auto body = u"%1  #%2"_q
 			.arg(msg)
 			.arg(hVal & 0xFFFFU, 4, 16, QChar('0'));
 
-		const auto leftAlpha = (lineIdx % 3 == 0) ? 72 : 48;
-		p.setPen(QColor(245, 118, 28, leftAlpha));
-		p.drawText(22, y, line);
-		if (w > 980) {
-			const auto rightTag = u"0x%1  [%2]  %3"_q
-				.arg(Hash32(hVal + 9U), 8, 16, QChar('0'))
-				.arg((hVal % 2 == 0) ? u"OK"_q : u"RX"_q)
-				.arg(int(12 + (hVal % 84)));
-			p.setPen(QColor(210, 96, 20, 38));
-			p.drawText(w - 220, y, rightTag);
+		p.setFont(font);
+		const auto tsW = metrics.horizontalAdvance(ts);
+		p.setPen(QColor(198, 92, 26, 86));
+		p.drawText(marginX, y, ts);
+
+		const auto isAccent = (lineIdx % 3 == 0);
+		p.setFont(isAccent ? boldFont : font);
+		p.setPen(QColor(255, 132, 40, isAccent ? 132 : 96));
+		p.drawText(marginX + tsW, y, body);
+
+		const auto leftW = tsW + metrics.horizontalAdvance(body);
+		const auto rightTag = u"0x%1  [%2]  %3"_q
+			.arg(Hash32(hVal + 9U), 8, 16, QChar('0'))
+			.arg((hVal % 2 == 0) ? u"OK"_q : u"RX"_q)
+			.arg(int(12 + (hVal % 84)));
+		const auto rightW = metrics.horizontalAdvance(rightTag);
+		if (w > leftW + rightW + marginX * 3) {
+			p.setFont(font);
+			p.setPen(QColor(235, 110, 28, 76));
+			p.drawText(w - rightW - marginX, y, rightTag);
 		}
 	}
 
 	const auto blinkOn = (std::fmod(t, 1.0) < 0.55);
-	if (blinkOn && h > 40) {
-		p.fillRect(22, h - 22, 8, 12, QColor(255, 126, 36, 130));
+	const auto curW = std::max(7, int(std::lround(10.0 * scale)));
+	const auto curH = std::max(11, int(std::lround(17.0 * scale)));
+	if (blinkOn && h > curH + 16) {
+		p.fillRect(
+			marginX,
+			h - curH - 12,
+			curW,
+			curH,
+			QColor(255, 146, 52, 185));
 	}
 
-	auto veil = QRadialGradient(w * 0.5, h * 0.5, std::max(w, h) * 0.52);
-	veil.setColorAt(0.0, QColor(8, 8, 11, 145));
-	veil.setColorAt(0.55, QColor(8, 8, 11, 70));
+	auto veil = QRadialGradient(w * 0.5, h * 0.5, std::max(w, h) * 0.55);
+	veil.setColorAt(0.0, QColor(8, 8, 11, 72));
+	veil.setColorAt(0.6, QColor(8, 8, 11, 30));
 	veil.setColorAt(1.0, QColor(8, 8, 11, 0));
 	p.fillRect(QRect(QPoint(), fill), veil);
 }
 
-void BackgroundEngine::paintHexSignal(QPainter &p, QSize fill, float64 t) {
+void BackgroundEngine::paintHexSignal(
+		QPainter &p,
+		QSize fill,
+		float64 t,
+		float64 scale) {
 	const auto w = fill.width();
 	const auto h = fill.height();
 	p.fillRect(QRect(QPoint(), fill), QColor(7, 7, 10));
 
-	constexpr auto kGrid = 48;
-	p.setPen(QColor(255, 108, 22, 12));
-	for (auto x = 0; x < w; x += kGrid) {
+	const auto grid = std::max(36, int(std::lround(60.0 * scale)));
+	p.setPen(QColor(255, 108, 22, 18));
+	for (auto x = 0; x < w; x += grid) {
 		p.drawLine(x, 0, x, h);
 	}
-	for (auto y = 0; y < h; y += kGrid) {
+	for (auto y = 0; y < h; y += grid) {
 		p.drawLine(0, y, w, y);
 	}
 
-	p.setFont(MakeMonoFont(9));
-	constexpr auto kRowH = 18;
-	const auto scrollRows = t * 0.8;
+	const auto fontPx = std::clamp(int(std::lround(15.0 * scale)), 11, 38);
+	const auto font = MakeMonoFont(fontPx, true);
+	const auto metrics = QFontMetrics(font);
+	const auto rowH = std::max(18, int(std::lround(26.0 * scale)));
+	const auto marginY = std::max(48, int(std::lround(62.0 * scale)));
+	const auto marginX = std::max(16, int(std::lround(20.0 * scale)));
+	p.setFont(font);
+	const auto scrollRows = t * 0.9;
 	const auto baseRow = int(std::floor(scrollRows));
-	const auto rowFrac = std::fmod(scrollRows, 1.0) * kRowH;
-	const auto rows = h / kRowH + 2;
-	p.setPen(QColor(225, 102, 24, 42));
+	const auto rowFrac = std::fmod(scrollRows, 1.0) * rowH;
+	const auto rows = h / rowH + 2;
+	const auto rightSampleW = metrics.horizontalAdvance(u"FF FF FF FF"_q);
+	p.setPen(QColor(245, 118, 32, 102));
 	for (auto r = 0; r < rows; ++r) {
-		const auto y = int(r * kRowH - rowFrac) + 12;
-		if (y < 42 || y > h - 42) {
+		const auto y = int(r * rowH - rowFrac) + fontPx;
+		if (y < marginY || y > h - marginY + rowH / 2) {
 			continue;
 		}
 		const auto idx = uint32(baseRow + r);
@@ -482,15 +533,15 @@ void BackgroundEngine::paintHexSignal(QPainter &p, QSize fill, float64 t) {
 			.arg((hv >> 8) & 0xFFU, 2, 16, QChar('0'))
 			.arg((hv >> 16) & 0xFFU, 2, 16, QChar('0'))
 			.arg((hv >> 24) & 0xFFU, 2, 16, QChar('0'));
-		p.drawText(16, y, leftHex.toUpper());
-		if (w > 640) {
+		p.drawText(marginX, y, leftHex.toUpper());
+		if (w > rightSampleW * 3 + marginX * 3) {
 			const auto hv2 = Hash32(hv ^ 0x9e3779b9U);
 			const auto rightHex = u"%1 %2 %3 %4"_q
 				.arg((hv2 >> 0) & 0xFFU, 2, 16, QChar('0'))
 				.arg((hv2 >> 8) & 0xFFU, 2, 16, QChar('0'))
 				.arg((hv2 >> 16) & 0xFFU, 2, 16, QChar('0'))
 				.arg((hv2 >> 24) & 0xFFU, 2, 16, QChar('0'));
-			p.drawText(w - 110, y, rightHex.toUpper());
+			p.drawText(w - rightSampleW - marginX, y, rightHex.toUpper());
 		}
 	}
 
@@ -511,20 +562,21 @@ void BackgroundEngine::paintHexSignal(QPainter &p, QSize fill, float64 t) {
 				path.lineTo(x, y);
 			}
 		}
-		p.setPen(QPen(QColor(255, 108, 18, 36), 4.0));
+		p.setPen(QPen(QColor(255, 112, 22, 54), 4.8 * scale));
 		p.drawPath(path);
-		p.setPen(QPen(QColor(255, 146, 56, 128), 1.3));
+		p.setPen(QPen(QColor(255, 168, 76, 185), 1.8 * scale));
 		p.drawPath(path);
 	};
-	drawWave(24.0, 0.0, 10.0);
-	drawWave(h - 24.0, 1.8, 10.0);
+	drawWave(marginY * 0.5, 0.0, 15.0 * scale);
+	drawWave(h - marginY * 0.5, 1.8, 15.0 * scale);
 }
 
 void BackgroundEngine::paintFloatingEmbers(
 		QPainter &p,
 		QSize fill,
 		QRect clip,
-		float64 t) {
+		float64 t,
+		float64 scale) {
 	const auto w = fill.width();
 	const auto h = fill.height();
 	if (!paintStatic(p, fill, clip, Settings::instance().bgStaticId())) {
@@ -537,25 +589,25 @@ void BackgroundEngine::paintFloatingEmbers(
 
 	auto hq = PainterHighQualityEnabler(p);
 	p.setPen(Qt::NoPen);
-	constexpr auto kMotes = 42;
+	constexpr auto kMotes = 52;
 	for (auto i = 0; i < kMotes; ++i) {
 		const auto seed = uint32(i * 40503U + 911U);
 		const auto baseX = HashUnit(seed + 1U) * w;
-		const auto speed = 12.0 + HashUnit(seed + 2U) * 24.0;
+		const auto speed = (14.0 + HashUnit(seed + 2U) * 26.0) * std::sqrt(scale);
 		const auto phaseY = HashUnit(seed + 3U) * (h + 60.0);
 		const auto y = (h + 30.0) - std::fmod(t * speed + phaseY, h + 60.0);
-		const auto swayAmp = 10.0 + HashUnit(seed + 4U) * 22.0;
+		const auto swayAmp = (12.0 + HashUnit(seed + 4U) * 24.0) * scale;
 		const auto swayFreq = 0.4 + HashUnit(seed + 5U) * 0.8;
 		const auto x = baseX + std::sin(t * swayFreq + seed) * swayAmp;
 		const auto ny = std::clamp(y / std::max(1.0, float64(h)), 0.0, 1.0);
 		const auto lifeAlpha = std::sin(ny * 3.14159);
-		const auto radius = 1.1 + HashUnit(seed + 6U) * 2.2;
-		const auto haloAlpha = int(lifeAlpha * 58.0);
-		const auto coreAlpha = int(lifeAlpha * 168.0);
+		const auto radius = (2.0 + HashUnit(seed + 6U) * 2.8) * scale;
+		const auto haloAlpha = int(lifeAlpha * 82.0);
+		const auto coreAlpha = int(lifeAlpha * 210.0);
 
 		p.setBrush(QColor(255, 92, 16, haloAlpha));
-		p.drawEllipse(QPointF(x, y), radius * 2.8, radius * 2.8);
-		p.setBrush(QColor(255, 168, 72, coreAlpha));
+		p.drawEllipse(QPointF(x, y), radius * 2.9, radius * 2.9);
+		p.setBrush(QColor(255, 174, 78, coreAlpha));
 		p.drawEllipse(QPointF(x, y), radius, radius);
 	}
 }

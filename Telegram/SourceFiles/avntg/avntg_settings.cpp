@@ -29,6 +29,9 @@ namespace {
 constexpr auto kDefaultDebounceMs = 500;
 constexpr auto kMinDebounceMs = 300;
 constexpr auto kMaxDebounceMs = 1000;
+constexpr auto kDefaultBgAnimScale = 100;
+constexpr auto kMinBgAnimScale = 75;
+constexpr auto kMaxBgAnimScale = 200;
 
 [[nodiscard]] QByteArray ProtectBytes(const QByteArray &plain) {
 	if (plain.isEmpty()) {
@@ -172,6 +175,10 @@ void Settings::load() {
 		if (!animatedId.isEmpty()) {
 			_bgAnimatedId = animatedId;
 		}
+		_bgAnimScale = std::clamp(
+			bg.value(u"animScale"_q).toInt(kDefaultBgAnimScale),
+			kMinBgAnimScale,
+			kMaxBgAnimScale);
 	}
 
 	const auto ghost = root.value(u"ghost"_q).toObject();
@@ -255,6 +262,7 @@ void Settings::save() const {
 	bg.insert(u"mode"_q, _bgMode);
 	bg.insert(u"staticId"_q, _bgStaticId);
 	bg.insert(u"animatedId"_q, _bgAnimatedId);
+	bg.insert(u"animScale"_q, _bgAnimScale);
 	root.insert(u"background"_q, bg);
 
 	auto ghost = QJsonObject();
@@ -401,6 +409,21 @@ void Settings::setBgAnimatedId(const QString &id) {
 		return;
 	}
 	_bgAnimatedId = id;
+	save();
+	_backgroundChanged.fire({});
+	_changes.fire({});
+}
+
+int Settings::bgAnimScale() const {
+	return _bgAnimScale;
+}
+
+void Settings::setBgAnimScale(int percent) {
+	const auto clamped = std::clamp(percent, kMinBgAnimScale, kMaxBgAnimScale);
+	if (_bgAnimScale == clamped) {
+		return;
+	}
+	_bgAnimScale = clamped;
 	save();
 	_backgroundChanged.fire({});
 	_changes.fire({});
@@ -848,6 +871,7 @@ void Settings::resetToDefaults() {
 	_bgMode = u"static"_q;
 	_bgStaticId = u"01_smoked_glass_waves"_q;
 	_bgAnimatedId = u"amber_matrix"_q;
+	_bgAnimScale = kDefaultBgAnimScale;
 
 	_ghostMode = false;
 	_ghostHideOnline = true;
