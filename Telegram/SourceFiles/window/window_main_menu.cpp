@@ -726,16 +726,16 @@ void MainMenu::setupMenu() {
 		};
 		const auto liteShown = [](auto getter) {
 			return rpl::single(rpl::empty) | rpl::then(
-				AvnTg::Settings::instance().liteGramChanged()
+				::AvnTg::Settings::instance().liteGramChanged()
 			) | rpl::map([getter] {
-				return !getter(AvnTg::Settings::instance());
+				return !getter(::AvnTg::Settings::instance());
 			}) | rpl::distinct_until_changed();
 		};
 
 		AddMyChannelsBox(addLiteAction(
 			tr::lng_create_group_title(),
 			{ &st::menuIconGroups },
-			liteShown([](const AvnTg::Settings &s) { return s.liteHideCreate(); })
+			liteShown([](const ::AvnTg::Settings &s) { return s.liteHideCreate(); })
 		), controller, true)->addClickHandler([=](Qt::MouseButton which) {
 			if (which == Qt::LeftButton) {
 				controller->showNewGroup();
@@ -745,7 +745,7 @@ void MainMenu::setupMenu() {
 		AddMyChannelsBox(addLiteAction(
 			tr::lng_create_channel_title(),
 			{ &st::menuIconChannel },
-			liteShown([](const AvnTg::Settings &s) { return s.liteHideCreate(); })
+			liteShown([](const ::AvnTg::Settings &s) { return s.liteHideCreate(); })
 		), controller, false)->addClickHandler([=](Qt::MouseButton which) {
 			if (which == Qt::LeftButton) {
 				controller->showNewChannel();
@@ -755,14 +755,14 @@ void MainMenu::setupMenu() {
 		addLiteAction(
 			tr::lng_menu_contacts(),
 			{ &st::menuIconUserShow },
-			liteShown([](const AvnTg::Settings &s) { return s.liteHideContacts(); })
+			liteShown([](const ::AvnTg::Settings &s) { return s.liteHideContacts(); })
 		)->setClickedCallback([=] {
 			controller->show(PrepareContactsBox(controller));
 		});
 		addLiteAction(
 			tr::lng_menu_calls(),
 			{ &st::menuIconPhone },
-			liteShown([](const AvnTg::Settings &s) { return s.liteHideCalls(); })
+			liteShown([](const ::AvnTg::Settings &s) { return s.liteHideCalls(); })
 		)->setClickedCallback([=] {
 			::Calls::ShowCallsBox(controller);
 		});
@@ -780,7 +780,7 @@ void MainMenu::setupMenu() {
 				session->appConfig().value() | rpl::map([=] {
 					return session->appConfig().walletAvailable();
 				}),
-				liteShown([](const AvnTg::Settings &s) { return s.liteHideWallet(); })
+				liteShown([](const ::AvnTg::Settings &s) { return s.liteHideWallet(); })
 			) | rpl::map([](bool available, bool visible) {
 				return available && visible;
 			}) | rpl::distinct_until_changed(),

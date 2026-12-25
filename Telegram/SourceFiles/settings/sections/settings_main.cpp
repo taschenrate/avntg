@@ -525,35 +525,37 @@ void BuildPremiumSection(SectionBuilder &builder) {
 	builder.addDivider();
 	builder.addSkip();
 
-	builder.addPremiumButton({
-		.id = u"main/premium"_q,
-		.title = tr::lng_premium_summary_title(),
-		.onClick = [=] {
-			controller->setPremiumRef("settings");
-			showOther(PremiumId());
-		},
-		.keywords = { u"subscription"_q },
-		.shown = liteShown([](const ::AvnTg::Settings &s) { return s.liteHidePremium(); }),
-	});
+	if (!::AvnTg::Settings::instance().liteHidePremium()) {
+		builder.addPremiumButton({
+			.id = u"main/premium"_q,
+			.title = tr::lng_premium_summary_title(),
+			.onClick = [=] {
+				controller->setPremiumRef("settings");
+				showOther(PremiumId());
+			},
+			.keywords = { u"subscription"_q },
+		});
+	}
 
 	session->credits().load();
-	builder.addPremiumButton({
-		.id = u"main/credits"_q,
-		.title = tr::lng_settings_credits(),
-		.label = session->credits().balanceValue(
-		) | rpl::map([](CreditsAmount c) {
-			return c
-				? Lang::FormatCreditsAmountToShort(c).string
-				: QString();
-		}),
-		.credits = true,
-		.onClick = [=] {
-			controller->setPremiumRef("settings");
-			showOther(CreditsId());
-		},
-		.keywords = { u"stars"_q, u"balance"_q },
-		.shown = liteShown([](const ::AvnTg::Settings &s) { return s.liteHideStars(); }),
-	});
+	if (!::AvnTg::Settings::instance().liteHideStars()) {
+		builder.addPremiumButton({
+			.id = u"main/credits"_q,
+			.title = tr::lng_settings_credits(),
+			.label = session->credits().balanceValue(
+			) | rpl::map([](CreditsAmount c) {
+				return c
+					? Lang::FormatCreditsAmountToShort(c).string
+					: QString();
+			}),
+			.credits = true,
+			.onClick = [=] {
+				controller->setPremiumRef("settings");
+				showOther(CreditsId());
+			},
+			.keywords = { u"stars"_q, u"balance"_q },
+		});
+	}
 
 	session->credits().tonLoad();
 	builder.addButton({

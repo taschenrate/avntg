@@ -801,7 +801,7 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 				auto getter,
 				auto setter,
 				QString suffix = {}) {
-			const auto btn = Settings::AddButtonWithLabel(
+			const auto btn = ::Settings::AddButtonWithLabel(
 				content,
 				rpl::single(title),
 				rpl::single(rpl::empty) | rpl::then(

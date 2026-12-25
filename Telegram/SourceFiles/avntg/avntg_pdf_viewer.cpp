@@ -579,7 +579,7 @@ void Show(
 					return;
 				}
 				status->hide();
-				pageCountStream->fire(count);
+				pageCountStream->fire_copy(count);
 				for (auto i = 0; i < count; ++i) {
 					const auto aspect = (sizes[i].width() > 0)
 						? (sizes[i].height() / sizes[i].width())

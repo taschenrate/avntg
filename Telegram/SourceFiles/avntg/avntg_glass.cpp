@@ -197,7 +197,7 @@ protected:
 	return cache.blurred;
 }
 
-[[nodiscard]] qreal BubbleCornerRadius(Ui::BubbleCornerRounding corner) {
+[[nodiscard]] qreal GlassCornerRadius(Ui::BubbleCornerRounding corner) {
 	switch (corner) {
 	case Ui::BubbleCornerRounding::Large: return Ui::BubbleRadiusLarge();
 	case Ui::BubbleCornerRounding::Small: return Ui::BubbleRadiusSmall();
@@ -211,10 +211,10 @@ protected:
 		const QRectF &r,
 		const Ui::BubbleRounding &rounding) {
 	const auto maxR = std::min(r.width(), r.height()) * 0.5;
-	const auto tl = std::min(BubbleCornerRadius(rounding.topLeft), maxR);
-	const auto tr = std::min(BubbleCornerRadius(rounding.topRight), maxR);
-	const auto br = std::min(BubbleCornerRadius(rounding.bottomRight), maxR);
-	const auto bl = std::min(BubbleCornerRadius(rounding.bottomLeft), maxR);
+	const auto tl = std::min(GlassCornerRadius(rounding.topLeft), maxR);
+	const auto tr = std::min(GlassCornerRadius(rounding.topRight), maxR);
+	const auto br = std::min(GlassCornerRadius(rounding.bottomRight), maxR);
+	const auto bl = std::min(GlassCornerRadius(rounding.bottomLeft), maxR);
 
 	QPainterPath path;
 	path.moveTo(r.left() + tl, r.top());
