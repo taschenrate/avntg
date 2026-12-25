@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_chat_filters.h"
 #include "apiwrap.h"
 #include "avntg/avntg_cold_archive_box.h"
+#include "avntg/avntg_glass.h"
 #include "avntg/avntg_settings.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "base/call_delayed.h"
@@ -5131,7 +5132,13 @@ void Widget::paintEvent(QPaintEvent *e) {
 		_childListShown.current());
 	auto above = QRect(0, 0, width(), _scroll->y());
 	if (above.intersects(r)) {
-		p.fillRect(above.intersected(r), bg);
+		const auto area = above.intersected(r);
+		if (AvnTg::Glass::IsEnabled()) {
+			AvnTg::Glass::PaintGlassPanel(p, this, above, 0, -1, std::nullopt, false);
+			AvnTg::Glass::PaintGlassHairline(p, above, false);
+		} else {
+			p.fillRect(area, bg);
+		}
 	}
 
 	auto belowTop = _scroll->y() + _scroll->height();
@@ -5148,7 +5155,12 @@ void Widget::paintEvent(QPaintEvent *e) {
 			+ suggestionsSkip;
 		const auto aboveBottom = above.y() + above.height();
 		if (top > aboveBottom) {
-			p.fillRect(0, aboveBottom, width(), top - aboveBottom, bg);
+			const auto gap = QRect(0, aboveBottom, width(), top - aboveBottom);
+			if (AvnTg::Glass::IsEnabled()) {
+				AvnTg::Glass::PaintGlassPanel(p, this, gap, 0, -1, std::nullopt, false);
+			} else {
+				p.fillRect(gap, bg);
+			}
 		}
 		Ui::DrawPixmapLeft(p, 0, top, width(), _widthAnimationCache);
 		belowTop = top
@@ -5157,7 +5169,12 @@ void Widget::paintEvent(QPaintEvent *e) {
 
 	auto below = QRect(0, belowTop, width(), height() - belowTop);
 	if (below.intersects(r)) {
-		p.fillRect(below.intersected(r), bg);
+		const auto area = below.intersected(r);
+		if (AvnTg::Glass::IsEnabled()) {
+			AvnTg::Glass::PaintGlassPanel(p, this, below, 0, -1, std::nullopt, false);
+		} else {
+			p.fillRect(area, bg);
+		}
 	}
 }
 

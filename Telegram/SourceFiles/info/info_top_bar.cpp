@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/info_top_bar.h"
 
+#include "avntg/avntg_glass.h"
 #include "boxes/delete_messages_box.h"
 #include "dialogs/ui/dialogs_stories_list.h"
 #include "info/profile/info_profile_values.h"
@@ -507,7 +508,12 @@ void TopBar::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 
 	if (!_roundRect) {
-		p.fillRect(e->rect(), _st.bg);
+		if (AvnTg::Glass::IsEnabled()) {
+			AvnTg::Glass::PaintGlassPanel(p, this, rect(), 0, -1, std::nullopt, false);
+			AvnTg::Glass::PaintGlassHairline(p, rect(), false);
+		} else {
+			p.fillRect(e->rect(), _st.bg);
+		}
 	} else {
 		_roundRect->paintSomeRounded(
 			p,

@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_chat_participants.h"
 #include "apiwrap.h"
+#include "avntg/avntg_glass.h"
 #include "avntg/avntg_settings.h"
 #include "base/call_delayed.h"
 #include "base/unixtime.h"
@@ -560,7 +561,13 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 		: -st::topBarHeight;
 	const auto slidingTop = std::max(selectedButtonsTop, searchFieldTop);
 
-	p.fillRect(QRect(0, 0, width(), st::topBarHeight), st::topBarBg);
+	const auto barRect = QRect(0, 0, width(), st::topBarHeight);
+	if (AvnTg::Glass::IsEnabled()) {
+		AvnTg::Glass::PaintGlassPanel(p, this, barRect, 0, -1, std::nullopt, false);
+		AvnTg::Glass::PaintGlassHairline(p, barRect, false);
+	} else {
+		p.fillRect(barRect, st::topBarBg);
+	}
 	if (slidingTop < 0) {
 		p.translate(0, slidingTop + st::topBarHeight);
 		paintTopBar(p);

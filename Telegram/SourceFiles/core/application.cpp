@@ -42,6 +42,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "platform/platform_integration.h"
 #include "history/history.h"
 #include "apiwrap.h"
+#include "avntg/avntg_glass.h"
+#include "avntg/avntg_memory.h"
+#include "avntg/avntg_settings.h"
 #include "api/api_feed_events.h"
 #include "api/api_news_interests.h"
 #include "api/api_read_metrics.h"
@@ -264,6 +267,7 @@ void Application::closeAdditionalWindows() {
 }
 
 Application::~Application() {
+	AvnTg::Memory::Stop();
 	if (_savedWindows) {
 		_savedWindows->writeNow();
 	}
@@ -353,6 +357,8 @@ void Application::run() {
 	Ui::Accessible::Init();
 	Ui::InitTextOptions();
 	Ui::StartCachedCorners();
+	AvnTg::Glass::Init();
+	AvnTg::Memory::Start();
 	Ui::Emoji::Init();
 	Ui::PreloadTextSpoilerMask(_lifetime);
 	startShortcuts();
@@ -1126,6 +1132,7 @@ void Application::checkLocalTime() {
 }
 
 void Application::handleAppActivated() {
+	AvnTg::Memory::CancelScheduledTrim();
 	checkLocalTime();
 	if (_lastActiveWindow) {
 		_lastActiveWindow->updateIsActiveFocus();
@@ -1143,6 +1150,9 @@ void Application::handleAppDeactivated() {
 		session->updates().updateOnline();
 	}
 	Ui::Tooltip::Hide();
+	if (AvnTg::Settings::instance().trimMemoryOnMinimize()) {
+		AvnTg::Memory::ScheduleTrim(true, 5000);
+	}
 }
 
 rpl::producer<bool> Application::appDeactivatedValue() const {

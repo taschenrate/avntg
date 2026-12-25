@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_read_metrics.h"
 #include "apiwrap.h"
 #include "avntg/avntg_settings.h"
+#include "base/flat_set.h"
 #include "base/platform/base_platform_info.h"
 #include "base/call_delayed.h"
 #include "boxes/filters/edit_filter_box.h"
@@ -125,6 +126,12 @@ constexpr auto kStartDragToFilterThresholdX = kStartReorderThreshold;
 constexpr auto kStartDragToFilterThresholdY = 75;
 constexpr auto kQueryPreviewLimit = 32;
 constexpr auto kPreviewPostsLimit = 3;
+constexpr auto kMaxCachedDialogRows = size_t(60);
+
+base::flat_set<InnerWidget*> &LiveInnerWidgets() {
+	static base::flat_set<InnerWidget*> widgets;
+	return widgets;
+}
 
 [[nodiscard]] uint64 RowsCacheKey(Entry *entry) {
 	return uint64(reinterpret_cast<quintptr>(entry));
@@ -335,6 +342,7 @@ InnerWidget::InnerWidget(
 	})) {
 	setAttribute(Qt::WA_OpaquePaintEvent, true);
 	setAccessibleName(tr::lng_recent_chats(tr::now));
+	LiveInnerWidgets().insert(this);
 
 	_communityViewable.setRepaint([=] { update(); });
 
@@ -1382,6 +1390,9 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 						: std::pair<uint64, uint64>();
 					if (!cached.badge.isEmpty()) {
 						q.fillRect(cached.badge, st::dialogsBg);
+					}
+					if (_cachedRows.size() > kMaxCachedDialogRows) {
+						_cachedRows.clear();
 					}
 					_cachedRows[cacheKey] = std::move(cached);
 				});
@@ -3935,6 +3946,19 @@ void InnerWidget::invalidateCachedRow(uint64 rowId) {
 	_cachedRows.erase(rowId);
 }
 
+void InnerWidget::trimOffscreenCaches() {
+	_rowsScrollCache.clear();
+	_cachedRows.clear();
+}
+
+void InnerWidget::TrimAllOffscreenCaches() {
+	for (const auto widget : LiveInnerWidgets()) {
+		if (widget) {
+			widget->trimOffscreenCaches();
+		}
+	}
+}
+
 void InnerWidget::invalidateLoadedUserpics() {
 	if (!_rowsScrollCache.scrolling()
 		|| (_state != WidgetState::Default)) {
@@ -4827,6 +4851,7 @@ void InnerWidget::appendToFiltered(Key key) {
 }
 
 InnerWidget::~InnerWidget() {
+	LiveInnerWidgets().remove(this);
 	_listViews->setShown(false);
 	unfreezeShownList(false);
 	session().data().stories().decrementPreloadingMainSources();

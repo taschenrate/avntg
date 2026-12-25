@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "avntg/avntg_ai_client.h"
 #include "avntg/avntg_cold_archive_box.h"
 #include "avntg/avntg_ghost.h"
+#include "avntg/avntg_memory.h"
 #include "avntg/avntg_settings.h"
 #include "avntg/avntg_wallpapers.h"
 #include "core/application.h"
@@ -223,6 +224,9 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 
 	builder.addSkip();
 	AddAvnTgBackgroundControls(builder);
+
+	builder.addSkip();
+	AddAvnTgGlassControls(builder);
 
 	builder.addSkip();
 	builder.addSubsectionTitle({
@@ -572,6 +576,113 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 	builder.addDivider();
 	builder.addSkip();
 	builder.addSubsectionTitle({
+		.id = u"avntg/ram"_q,
+		.title = rpl::single(u"Оптимизация и ОЗУ (RAM Limiter)"_q),
+		.keywords = { u"ram"_q, u"озу"_q, u"память"_q, u"кэш"_q, u"оптимизация"_q, u"лимит"_q },
+	});
+	const auto ramRefresh = std::make_shared<rpl::event_stream<>>();
+	AddToggle(
+		builder,
+		u"avntg/ram/enabled"_q,
+		u"Умный ограничитель ОЗУ"_q,
+		&st::menuIconManage,
+		{ u"ram"_q, u"озу"_q, u"лимит"_q },
+		ReactiveFlag([](const auto &s) { return s.ramLimiterEnabled(); }),
+		[] { return ::AvnTg::Settings::instance().ramLimiterEnabled(); },
+		[](bool value) { ::AvnTg::Settings::instance().setRamLimiterEnabled(value); });
+	builder.addButton({
+		.id = u"avntg/ram/limit"_q,
+		.title = rpl::single(u"Лимит ОЗУ"_q),
+		.icon = { &st::menuIconInfo },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().optimizationChanged()
+		) | rpl::map([] {
+			return u"%1 МБ"_q.arg(::AvnTg::Settings::instance().ramLimitMb());
+		}),
+		.onClick = [=] {
+			static const auto kValues = std::array<int, 6>{ 256, 384, 512, 768, 1024, 1536 };
+			static const auto kLabels = std::vector<QString>{
+				u"256 МБ (эконом)"_q,
+				u"384 МБ"_q,
+				u"512 МБ (стандарт)"_q,
+				u"768 МБ"_q,
+				u"1024 МБ (1 ГБ)"_q,
+				u"1536 МБ (1.5 ГБ)"_q,
+			};
+			const auto cur = ::AvnTg::Settings::instance().ramLimitMb();
+			auto idx = 2;
+			for (size_t i = 0; i < kValues.size(); ++i) {
+				if (kValues[i] == cur) {
+					idx = int(i);
+					break;
+				}
+			}
+			controller->show(Box(SingleChoiceBox, SingleChoiceBoxArgs{
+				.title = rpl::single(u"Лимит ОЗУ (RAM Limiter)"_q),
+				.options = kLabels,
+				.initialSelection = idx,
+				.callback = [=](int selected) {
+					if (selected >= 0 && selected < int(kValues.size())) {
+						::AvnTg::Settings::instance().setRamLimitMb(kValues[selected]);
+						controller->showToast(u"Лимит ОЗУ: %1 МБ"_q.arg(kValues[selected]));
+					}
+				},
+			}));
+		},
+		.shown = ReactiveFlag([](const auto &s) { return s.ramLimiterEnabled(); }),
+	});
+	AddToggle(
+		builder,
+		u"avntg/ram/hard"_q,
+		u"Жёсткий лимит (Hard Mode)"_q,
+		&st::menuIconLock,
+		{ u"hard"_q, u"жёсткий"_q, u"озу"_q },
+		ReactiveFlag([](const auto &s) { return s.ramLimiterHard(); }),
+		[] { return ::AvnTg::Settings::instance().ramLimiterHard(); },
+		[](bool value) { ::AvnTg::Settings::instance().setRamLimiterHard(value); },
+		ReactiveFlag([](const auto &s) { return s.ramLimiterEnabled(); }));
+	AddToggle(
+		builder,
+		u"avntg/ram/minimize"_q,
+		u"Очищать ОЗУ при сворачивании"_q,
+		&st::menuIconRestore,
+		{ u"сворачивание"_q, u"очистка"_q, u"озу"_q },
+		ReactiveFlag([](const auto &s) { return s.trimMemoryOnMinimize(); }),
+		[] { return ::AvnTg::Settings::instance().trimMemoryOnMinimize(); },
+		[](bool value) { ::AvnTg::Settings::instance().setTrimMemoryOnMinimize(value); });
+	builder.addButton({
+		.id = u"avntg/ram/trim"_q,
+		.title = rpl::single(u"Очистить кэш ОЗУ сейчас"_q),
+		.icon = { &st::menuIconDelete },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().optimizationChanged()
+		) | rpl::then(
+			ramRefresh->events()
+		) | rpl::map([] {
+			const auto stats = ::AvnTg::Memory::CurrentStats();
+			return (stats.workingSetMb > 0)
+				? u"~%1 МБ"_q.arg(stats.workingSetMb)
+				: u"Готово"_q;
+		}),
+		.onClick = [=] {
+			const auto before = ::AvnTg::Memory::CurrentWorkingSetMb();
+			const auto freed = ::AvnTg::Memory::RunTrimNow(true);
+			const auto after = ::AvnTg::Memory::CurrentWorkingSetMb();
+			ramRefresh->fire({});
+			controller->showToast(u"ОЗУ очищено: %1 МБ → %2 МБ (освобождено %3 МБ)"_q
+				.arg(before)
+				.arg(after)
+				.arg(freed));
+		},
+	});
+	builder.addSkip();
+	builder.addDividerText(rpl::single(
+		u"Soft-режим мягко сбрасывает лишний кэш на 80% лимита, Hard-режим задаёт жёсткий потолок Windows Working Set. Фото с дисковым кэшем больше не дублируются в ОЗУ, а кэш строк списка чатов ограничен 60 записями."_q));
+
+	builder.addSkip();
+	builder.addDivider();
+	builder.addSkip();
+	builder.addSubsectionTitle({
 		.id = u"avntg/config"_q,
 		.title = rpl::single(u"Конфигурация и сброс"_q),
 		.keywords = { u"export"_q, u"import"_q, u"config"_q, u"json"_q, u"сброс"_q },
@@ -804,6 +915,155 @@ void AddAvnTgBackgroundControls(Builder::SectionBuilder &builder) {
 	builder.addSkip();
 	builder.addDividerText(rpl::single(
 		u"Живые фоны работают на ~25 FPS и автоматически ставятся на паузу при сворачивании. Пресет Floating Embers рисует искры поверх выбранной статической обоины."_q));
+}
+
+void AddAvnTgGlassControls(Builder::SectionBuilder &builder) {
+	const auto controller = builder.controller();
+	builder.addSubsectionTitle({
+		.id = u"avntg/glass"_q,
+		.title = rpl::single(u"Стеклянный интерфейс (Glass UI)"_q),
+		.keywords = { u"glass"_q, u"стекло"_q, u"размытие"_q, u"blur"_q, u"прозрачность"_q },
+	});
+	AddToggle(
+		builder,
+		u"avntg/glass/enabled"_q,
+		u"Включить Glass UI"_q,
+		&st::menuIconPalette,
+		{ u"glass"_q, u"стекло"_q },
+		ReactiveFlag([](const auto &s) { return s.glassEnabled(); }),
+		[] { return ::AvnTg::Settings::instance().glassEnabled(); },
+		[](bool value) { ::AvnTg::Settings::instance().setGlassEnabled(value); });
+	builder.addButton({
+		.id = u"avntg/glass/blur"_q,
+		.title = rpl::single(u"Размытие фона (Blur)"_q),
+		.icon = { &st::menuIconManage },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().glassChanged()
+		) | rpl::map([] {
+			const auto v = ::AvnTg::Settings::instance().glassBlurStrength();
+			return (v == 0) ? u"Выкл"_q : QString::number(v);
+		}),
+		.onClick = [=] {
+			static const auto kValues = std::array<int, 5>{ 0, 10, 18, 28, 40 };
+			static const auto kLabels = std::vector<QString>{
+				u"0 (без размытия)"_q,
+				u"10 (лёгкое)"_q,
+				u"18 (стандарт)"_q,
+				u"28 (сильное)"_q,
+				u"40 (максимум)"_q,
+			};
+			const auto cur = ::AvnTg::Settings::instance().glassBlurStrength();
+			auto idx = 2;
+			for (size_t i = 0; i < kValues.size(); ++i) {
+				if (kValues[i] == cur) {
+					idx = int(i);
+					break;
+				}
+			}
+			controller->show(Box(SingleChoiceBox, SingleChoiceBoxArgs{
+				.title = rpl::single(u"Размытие Glass UI"_q),
+				.options = kLabels,
+				.initialSelection = idx,
+				.callback = [=](int selected) {
+					if (selected >= 0 && selected < int(kValues.size())) {
+						::AvnTg::Settings::instance().setGlassBlurStrength(kValues[selected]);
+					}
+				},
+			}));
+		},
+		.shown = ReactiveFlag([](const auto &s) { return s.glassEnabled(); }),
+	});
+	builder.addButton({
+		.id = u"avntg/glass/panel_opacity"_q,
+		.title = rpl::single(u"Прозрачность панелей"_q),
+		.icon = { &st::menuIconPhoto },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().glassChanged()
+		) | rpl::map([] {
+			return u"%1%"_q.arg(::AvnTg::Settings::instance().glassPanelOpacity());
+		}),
+		.onClick = [=] {
+			static const auto kValues = std::array<int, 5>{ 35, 50, 62, 75, 85 };
+			static const auto kLabels = std::vector<QString>{
+				u"35% (очень прозрачно)"_q,
+				u"50%"_q,
+				u"62% (стандарт)"_q,
+				u"75%"_q,
+				u"85% (плотнее)"_q,
+			};
+			const auto cur = ::AvnTg::Settings::instance().glassPanelOpacity();
+			auto idx = 2;
+			for (size_t i = 0; i < kValues.size(); ++i) {
+				if (kValues[i] == cur) {
+					idx = int(i);
+					break;
+				}
+			}
+			controller->show(Box(SingleChoiceBox, SingleChoiceBoxArgs{
+				.title = rpl::single(u"Плотность стеклянных панелей"_q),
+				.options = kLabels,
+				.initialSelection = idx,
+				.callback = [=](int selected) {
+					if (selected >= 0 && selected < int(kValues.size())) {
+						::AvnTg::Settings::instance().setGlassPanelOpacity(kValues[selected]);
+					}
+				},
+			}));
+		},
+		.shown = ReactiveFlag([](const auto &s) { return s.glassEnabled(); }),
+	});
+	builder.addButton({
+		.id = u"avntg/glass/bubble_opacity"_q,
+		.title = rpl::single(u"Прозрачность сообщений"_q),
+		.icon = { &st::menuIconShowInChat },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().glassChanged()
+		) | rpl::map([] {
+			return u"%1%"_q.arg(::AvnTg::Settings::instance().glassBubbleOpacity());
+		}),
+		.onClick = [=] {
+			static const auto kValues = std::array<int, 5>{ 40, 55, 68, 80, 90 };
+			static const auto kLabels = std::vector<QString>{
+				u"40% (прозрачные)"_q,
+				u"55%"_q,
+				u"68% (стандарт)"_q,
+				u"80%"_q,
+				u"90% (почти сплошные)"_q,
+			};
+			const auto cur = ::AvnTg::Settings::instance().glassBubbleOpacity();
+			auto idx = 2;
+			for (size_t i = 0; i < kValues.size(); ++i) {
+				if (kValues[i] == cur) {
+					idx = int(i);
+					break;
+				}
+			}
+			controller->show(Box(SingleChoiceBox, SingleChoiceBoxArgs{
+				.title = rpl::single(u"Плотность пузырей сообщений"_q),
+				.options = kLabels,
+				.initialSelection = idx,
+				.callback = [=](int selected) {
+					if (selected >= 0 && selected < int(kValues.size())) {
+						::AvnTg::Settings::instance().setGlassBubbleOpacity(kValues[selected]);
+					}
+				},
+			}));
+		},
+		.shown = ReactiveFlag([](const auto &s) { return s.glassEnabled(); }),
+	});
+	AddToggle(
+		builder,
+		u"avntg/glass/border"_q,
+		u"Стеклянная обводка и блики"_q,
+		&st::menuIconEdit,
+		{ u"обводка"_q, u"блики"_q, u"glass"_q },
+		ReactiveFlag([](const auto &s) { return s.glassBorderEnabled(); }),
+		[] { return ::AvnTg::Settings::instance().glassBorderEnabled(); },
+		[](bool value) { ::AvnTg::Settings::instance().setGlassBorderEnabled(value); },
+		ReactiveFlag([](const auto &s) { return s.glassEnabled(); }));
+	builder.addSkip();
+	builder.addDividerText(rpl::single(
+		u"Эффект матового тёмного стекла с янтарными гранями работает поверх статических и анимированных фонов AvnTG без артефактов прозрачности Windows."_q));
 }
 
 Type AvnTgId() {

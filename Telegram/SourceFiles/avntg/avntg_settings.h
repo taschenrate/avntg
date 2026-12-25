@@ -53,6 +53,33 @@ public:
 	[[nodiscard]] int bgAnimScale() const;
 	void setBgAnimScale(int percent);
 
+	[[nodiscard]] bool glassEnabled() const;
+	void setGlassEnabled(bool value);
+
+	[[nodiscard]] int glassBlurStrength() const;
+	void setGlassBlurStrength(int value);
+
+	[[nodiscard]] int glassPanelOpacity() const;
+	void setGlassPanelOpacity(int value);
+
+	[[nodiscard]] int glassBubbleOpacity() const;
+	void setGlassBubbleOpacity(int value);
+
+	[[nodiscard]] bool glassBorderEnabled() const;
+	void setGlassBorderEnabled(bool value);
+
+	[[nodiscard]] bool ramLimiterEnabled() const;
+	void setRamLimiterEnabled(bool value);
+
+	[[nodiscard]] int ramLimitMb() const;
+	void setRamLimitMb(int value);
+
+	[[nodiscard]] bool ramLimiterHard() const;
+	void setRamLimiterHard(bool value);
+
+	[[nodiscard]] bool trimMemoryOnMinimize() const;
+	void setTrimMemoryOnMinimize(bool value);
+
 	[[nodiscard]] bool ghostMode() const;
 	void setGhostMode(bool value);
 
@@ -137,6 +164,8 @@ public:
 	[[nodiscard]] rpl::producer<> ghostChanged() const;
 	[[nodiscard]] rpl::producer<> aiChanged() const;
 	[[nodiscard]] rpl::producer<> backgroundChanged() const;
+	[[nodiscard]] rpl::producer<> glassChanged() const;
+	[[nodiscard]] rpl::producer<> optimizationChanged() const;
 
 private:
 	Settings();
@@ -158,6 +187,17 @@ private:
 	QString _bgStaticId = u"01_smoked_glass_waves"_q;
 	QString _bgAnimatedId = u"amber_matrix"_q;
 	int _bgAnimScale = 100;
+
+	bool _glassEnabled = true;
+	int _glassBlurStrength = 18;
+	int _glassPanelOpacity = 62;
+	int _glassBubbleOpacity = 68;
+	bool _glassBorderEnabled = true;
+
+	bool _ramLimiterEnabled = true;
+	int _ramLimitMb = 512;
+	bool _ramLimiterHard = false;
+	bool _trimMemoryOnMinimize = true;
 
 	bool _ghostMode = false;
 	bool _ghostHideOnline = true;
@@ -191,6 +231,8 @@ private:
 	rpl::event_stream<> _ghostChanged;
 	rpl::event_stream<> _aiChanged;
 	rpl::event_stream<> _backgroundChanged;
+	rpl::event_stream<> _glassChanged;
+	rpl::event_stream<> _optimizationChanged;
 
 };
 

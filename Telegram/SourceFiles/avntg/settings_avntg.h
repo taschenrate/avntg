@@ -17,6 +17,7 @@ class SectionBuilder;
 
 [[nodiscard]] Type AvnTgId();
 void AddAvnTgBackgroundControls(Builder::SectionBuilder &builder);
+void AddAvnTgGlassControls(Builder::SectionBuilder &builder);
 
 class AvnTg final : public Section<AvnTg> {
 public:

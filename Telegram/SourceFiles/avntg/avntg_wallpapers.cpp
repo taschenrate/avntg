@@ -288,6 +288,35 @@ bool BackgroundEngine::paintStatic(
 	return true;
 }
 
+QImage BackgroundEngine::currentWallpaperImage() {
+	const auto id = Settings::instance().bgStaticId();
+	if (_cachedRawId != id || _cachedRaw.isNull()) {
+		const auto path = resolveStaticPath(id);
+		if (path.isEmpty()) {
+			return {};
+		}
+		auto loaded = QImage(path);
+		if (loaded.isNull()) {
+			return {};
+		}
+		_cachedRawId = id;
+		_cachedRaw = std::move(loaded);
+		_cachedScaled = QPixmap();
+		_cachedScaledSize = QSize();
+	}
+	return _cachedRaw;
+}
+
+void BackgroundEngine::trimMemory(bool aggressive) {
+	_cachedScaled = QPixmap();
+	_cachedScaledSize = QSize();
+	_cachedScaledId.clear();
+	if (aggressive) {
+		_cachedRaw = QImage();
+		_cachedRawId.clear();
+	}
+}
+
 bool BackgroundEngine::paint(
 		QPainter &p,
 		QSize fill,

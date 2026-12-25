@@ -134,6 +134,9 @@ struct BubbleWithGaps {
 	bool fromTop,
 	bool tillBottom);
 
+using BubbleGlassPainter = bool(*)(QPainter &, const SimpleBubble &);
+void SetBubbleGlassPainter(BubbleGlassPainter painter);
+
 void PaintBubble(QPainter &p, const SimpleBubble &args);
 void PaintBubble(QPainter &p, const ComplexBubble &args);
 void PaintBubble(QPainter &p, const BubbleWithGaps &args);

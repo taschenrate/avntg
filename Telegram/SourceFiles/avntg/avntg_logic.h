@@ -62,6 +62,12 @@ struct ConfigExportDecision {
 
 };
 
+enum class RamPressureZone {
+	Normal,
+	Soft,
+	Hard,
+};
+
 [[nodiscard]] bool IsLocalAutoFilterId(int32_t id);
 [[nodiscard]] bool IsIconOnlyAutoFilterId(int32_t id);
 
@@ -105,5 +111,13 @@ struct ConfigExportDecision {
 [[nodiscard]] ConfigExportDecision EvaluateConfigExport(
 	bool requestIncludeSecrets,
 	const StreamerPolicy &streamer);
+
+[[nodiscard]] int ClampGlassBlur(int value);
+[[nodiscard]] int ClampGlassPanelOpacity(int value);
+[[nodiscard]] int ClampGlassBubbleOpacity(int value);
+[[nodiscard]] int ClampRamLimitMb(int value);
+[[nodiscard]] RamPressureZone EvaluateRamPressure(
+	uint64_t workingSetMb,
+	int limitMb);
 
 } // namespace AvnTg

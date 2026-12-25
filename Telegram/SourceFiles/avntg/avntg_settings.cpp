@@ -181,6 +181,27 @@ void Settings::load() {
 			kMaxBgAnimScale);
 	}
 
+	const auto glass = root.value(u"glass"_q).toObject();
+	if (!glass.isEmpty()) {
+		_glassEnabled = glass.value(u"enabled"_q).toBool(_glassEnabled);
+		_glassBlurStrength = ClampGlassBlur(
+			glass.value(u"blurStrength"_q).toInt(_glassBlurStrength));
+		_glassPanelOpacity = ClampGlassPanelOpacity(
+			glass.value(u"panelOpacity"_q).toInt(_glassPanelOpacity));
+		_glassBubbleOpacity = ClampGlassBubbleOpacity(
+			glass.value(u"bubbleOpacity"_q).toInt(_glassBubbleOpacity));
+		_glassBorderEnabled = glass.value(u"borderEnabled"_q).toBool(_glassBorderEnabled);
+	}
+
+	const auto opt = root.value(u"optimization"_q).toObject();
+	if (!opt.isEmpty()) {
+		_ramLimiterEnabled = opt.value(u"ramLimiterEnabled"_q).toBool(_ramLimiterEnabled);
+		_ramLimitMb = ClampRamLimitMb(
+			opt.value(u"ramLimitMb"_q).toInt(_ramLimitMb));
+		_ramLimiterHard = opt.value(u"ramLimiterHard"_q).toBool(_ramLimiterHard);
+		_trimMemoryOnMinimize = opt.value(u"trimOnMinimize"_q).toBool(_trimMemoryOnMinimize);
+	}
+
 	const auto ghost = root.value(u"ghost"_q).toObject();
 	if (!ghost.isEmpty()) {
 		_ghostMode = ghost.value(u"enabled"_q).toBool(_ghostMode);
@@ -264,6 +285,21 @@ void Settings::save() const {
 	bg.insert(u"animatedId"_q, _bgAnimatedId);
 	bg.insert(u"animScale"_q, _bgAnimScale);
 	root.insert(u"background"_q, bg);
+
+	auto glass = QJsonObject();
+	glass.insert(u"enabled"_q, _glassEnabled);
+	glass.insert(u"blurStrength"_q, _glassBlurStrength);
+	glass.insert(u"panelOpacity"_q, _glassPanelOpacity);
+	glass.insert(u"bubbleOpacity"_q, _glassBubbleOpacity);
+	glass.insert(u"borderEnabled"_q, _glassBorderEnabled);
+	root.insert(u"glass"_q, glass);
+
+	auto opt = QJsonObject();
+	opt.insert(u"ramLimiterEnabled"_q, _ramLimiterEnabled);
+	opt.insert(u"ramLimitMb"_q, _ramLimitMb);
+	opt.insert(u"ramLimiterHard"_q, _ramLimiterHard);
+	opt.insert(u"trimOnMinimize"_q, _trimMemoryOnMinimize);
+	root.insert(u"optimization"_q, opt);
 
 	auto ghost = QJsonObject();
 	ghost.insert(u"enabled"_q, _ghostMode);
@@ -426,6 +462,136 @@ void Settings::setBgAnimScale(int percent) {
 	_bgAnimScale = clamped;
 	save();
 	_backgroundChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::glassEnabled() const {
+	return _glassEnabled;
+}
+
+void Settings::setGlassEnabled(bool value) {
+	if (_glassEnabled == value) {
+		return;
+	}
+	_glassEnabled = value;
+	save();
+	_glassChanged.fire({});
+	_changes.fire({});
+}
+
+int Settings::glassBlurStrength() const {
+	return _glassBlurStrength;
+}
+
+void Settings::setGlassBlurStrength(int value) {
+	const auto clamped = ClampGlassBlur(value);
+	if (_glassBlurStrength == clamped) {
+		return;
+	}
+	_glassBlurStrength = clamped;
+	save();
+	_glassChanged.fire({});
+	_changes.fire({});
+}
+
+int Settings::glassPanelOpacity() const {
+	return _glassPanelOpacity;
+}
+
+void Settings::setGlassPanelOpacity(int value) {
+	const auto clamped = ClampGlassPanelOpacity(value);
+	if (_glassPanelOpacity == clamped) {
+		return;
+	}
+	_glassPanelOpacity = clamped;
+	save();
+	_glassChanged.fire({});
+	_changes.fire({});
+}
+
+int Settings::glassBubbleOpacity() const {
+	return _glassBubbleOpacity;
+}
+
+void Settings::setGlassBubbleOpacity(int value) {
+	const auto clamped = ClampGlassBubbleOpacity(value);
+	if (_glassBubbleOpacity == clamped) {
+		return;
+	}
+	_glassBubbleOpacity = clamped;
+	save();
+	_glassChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::glassBorderEnabled() const {
+	return _glassBorderEnabled;
+}
+
+void Settings::setGlassBorderEnabled(bool value) {
+	if (_glassBorderEnabled == value) {
+		return;
+	}
+	_glassBorderEnabled = value;
+	save();
+	_glassChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::ramLimiterEnabled() const {
+	return _ramLimiterEnabled;
+}
+
+void Settings::setRamLimiterEnabled(bool value) {
+	if (_ramLimiterEnabled == value) {
+		return;
+	}
+	_ramLimiterEnabled = value;
+	save();
+	_optimizationChanged.fire({});
+	_changes.fire({});
+}
+
+int Settings::ramLimitMb() const {
+	return _ramLimitMb;
+}
+
+void Settings::setRamLimitMb(int value) {
+	const auto clamped = ClampRamLimitMb(value);
+	if (_ramLimitMb == clamped) {
+		return;
+	}
+	_ramLimitMb = clamped;
+	save();
+	_optimizationChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::ramLimiterHard() const {
+	return _ramLimiterHard;
+}
+
+void Settings::setRamLimiterHard(bool value) {
+	if (_ramLimiterHard == value) {
+		return;
+	}
+	_ramLimiterHard = value;
+	save();
+	_optimizationChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::trimMemoryOnMinimize() const {
+	return _trimMemoryOnMinimize;
+}
+
+void Settings::setTrimMemoryOnMinimize(bool value) {
+	if (_trimMemoryOnMinimize == value) {
+		return;
+	}
+	_trimMemoryOnMinimize = value;
+	save();
+	_optimizationChanged.fire({});
 	_changes.fire({});
 }
 
@@ -873,6 +1039,17 @@ void Settings::resetToDefaults() {
 	_bgAnimatedId = u"amber_matrix"_q;
 	_bgAnimScale = kDefaultBgAnimScale;
 
+	_glassEnabled = true;
+	_glassBlurStrength = 18;
+	_glassPanelOpacity = 62;
+	_glassBubbleOpacity = 68;
+	_glassBorderEnabled = true;
+
+	_ramLimiterEnabled = true;
+	_ramLimitMb = 512;
+	_ramLimiterHard = false;
+	_trimMemoryOnMinimize = true;
+
 	_ghostMode = false;
 	_ghostHideOnline = true;
 	_ghostHideRead = true;
@@ -908,6 +1085,8 @@ void Settings::notifyAll() {
 	_ghostChanged.fire({});
 	_aiChanged.fire({});
 	_backgroundChanged.fire({});
+	_glassChanged.fire({});
+	_optimizationChanged.fire({});
 	_changes.fire({});
 }
 
@@ -937,6 +1116,14 @@ rpl::producer<> Settings::aiChanged() const {
 
 rpl::producer<> Settings::backgroundChanged() const {
 	return _backgroundChanged.events();
+}
+
+rpl::producer<> Settings::glassChanged() const {
+	return _glassChanged.events();
+}
+
+rpl::producer<> Settings::optimizationChanged() const {
+	return _optimizationChanged.events();
 }
 
 } // namespace AvnTg

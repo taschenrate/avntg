@@ -20,6 +20,8 @@ namespace {
 
 using Corner = BubbleCornerRounding;
 
+BubbleGlassPainter GlobalBubbleGlassPainter = nullptr;
+
 [[nodiscard]] bool UsePatternBubble(const SimpleBubble &args) {
 	return !args.selected
 		&& args.outbg
@@ -353,7 +355,14 @@ BubbleRounding BubbleRoundingForPiece(
 	return rounding;
 }
 
+void SetBubbleGlassPainter(BubbleGlassPainter painter) {
+	GlobalBubbleGlassPainter = painter;
+}
+
 void PaintBubble(QPainter &p, const SimpleBubble &args) {
+	if (GlobalBubbleGlassPainter && GlobalBubbleGlassPainter(p, args)) {
+		return;
+	}
 	if (UsePatternBubble(args)) {
 		PaintPatternBubble(p, args);
 	} else {

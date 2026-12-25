@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_unread_things.h"
 #include "apiwrap.h"
 #include "avntg/avntg_ghost.h"
+#include "avntg/avntg_glass.h"
 #include "avntg/avntg_logic.h"
 #include "avntg/avntg_settings.h"
 #include "avntg/settings_avntg.h"
@@ -11851,7 +11852,13 @@ void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 	}
 	const auto paused = controller()->isGifPausedAtLeastFor(
 		Window::GifPauseReason::Any);
-	p.fillRect(myrtlrect(0, backy, width(), backh), st::historyReplyBg);
+	const auto fieldRect = myrtlrect(0, backy, width(), backh);
+	if (AvnTg::Glass::IsEnabled()) {
+		AvnTg::Glass::PaintGlassPanel(p, this, fieldRect, 0, -1, std::nullopt, false);
+		AvnTg::Glass::PaintGlassHairline(p, fieldRect, true);
+	} else {
+		p.fillRect(fieldRect, st::historyReplyBg);
+	}
 
 	const auto media = (!_previewDrawPreview
 			&& drawMsgText

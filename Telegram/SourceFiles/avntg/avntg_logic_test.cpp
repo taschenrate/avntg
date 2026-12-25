@@ -128,6 +128,26 @@ int main() {
 	Expect(themes.size() == 4, "exactly 4 default AI themes");
 	Expect(themes[0].id == "punctuation" && themes[0].stripTrailingPeriod, "first theme is punctuation without trailing dot");
 
+	// 9. Glass UI clamping & RAM limiter pressure zones
+	Expect(ClampGlassBlur(-5) == 0, "glass blur lower clamp");
+	Expect(ClampGlassBlur(18) == 18, "glass blur preserves valid value");
+	Expect(ClampGlassBlur(99) == 40, "glass blur upper clamp");
+	Expect(ClampGlassPanelOpacity(10) == 30, "glass panel opacity lower clamp");
+	Expect(ClampGlassPanelOpacity(62) == 62, "glass panel opacity preserves valid value");
+	Expect(ClampGlassPanelOpacity(99) == 85, "glass panel opacity upper clamp");
+	Expect(ClampGlassBubbleOpacity(20) == 35, "glass bubble opacity lower clamp");
+	Expect(ClampGlassBubbleOpacity(68) == 68, "glass bubble opacity preserves valid value");
+	Expect(ClampGlassBubbleOpacity(100) == 90, "glass bubble opacity upper clamp");
+	Expect(ClampRamLimitMb(100) == 256, "ram limit lower clamp");
+	Expect(ClampRamLimitMb(512) == 512, "ram limit preserves valid value");
+	Expect(ClampRamLimitMb(4096) == 1536, "ram limit upper clamp");
+	Expect(EvaluateRamPressure(300, 512) == RamPressureZone::Normal, "ram pressure normal below 80%");
+	Expect(EvaluateRamPressure(409, 512) == RamPressureZone::Normal, "ram pressure normal at <=80% boundary");
+	Expect(EvaluateRamPressure(410, 512) == RamPressureZone::Soft, "ram pressure soft above 80%");
+	Expect(EvaluateRamPressure(486, 512) == RamPressureZone::Soft, "ram pressure soft below 95%");
+	Expect(EvaluateRamPressure(487, 512) == RamPressureZone::Hard, "ram pressure hard above 95%");
+	Expect(EvaluateRamPressure(100, 100) == RamPressureZone::Normal, "ram pressure uses clamped min 256 MB limit");
+
 	std::cout << "AvnTg logic tests: " << gPassed << " passed, " << gFailed << " failed.\n";
 	return gFailed == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

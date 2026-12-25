@@ -857,6 +857,8 @@ void BuildChatBackgroundSection(SectionBuilder &builder) {
 	builder.addDivider();
 	builder.addSkip();
 	AddAvnTgBackgroundControls(builder);
+	builder.addSkip();
+	AddAvnTgGlassControls(builder);
 }
 
 void BuildChatListQuickActionSection(SectionBuilder &builder) {

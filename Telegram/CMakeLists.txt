@@ -267,8 +267,12 @@ PRIVATE
     avntg/avntg_cold_archive_box.h
     avntg/avntg_ghost.cpp
     avntg/avntg_ghost.h
+    avntg/avntg_glass.cpp
+    avntg/avntg_glass.h
     avntg/avntg_logic.cpp
     avntg/avntg_logic.h
+    avntg/avntg_memory.cpp
+    avntg/avntg_memory.h
     avntg/avntg_settings.cpp
     avntg/avntg_settings.h
     avntg/avntg_wallpapers.cpp
@@ -3076,7 +3080,7 @@ if (WIN32)
         target_link_options(Telegram PRIVATE /SUBSYSTEM:WINDOWS,6.01)
     endif()
 
-    target_link_libraries(Telegram PRIVATE dnsapi)
+    target_link_libraries(Telegram PRIVATE dnsapi psapi)
     target_link_options(Telegram PRIVATE /PDBPAGESIZE:8192)
 elseif (APPLE)
     if (NOT DESKTOP_APP_USE_PACKAGED)

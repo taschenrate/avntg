@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "platform/platform_file_utilities.h"
 #include "storage/file_download.h"
 
+#include <QtCore/QBuffer>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QClipboard>
 
@@ -58,7 +59,22 @@ Image *PhotoMedia::image(PhotoSize size) const {
 
 QByteArray PhotoMedia::imageBytes(PhotoSize size) const {
 	if (const auto resolved = resolveLoadedImage(size)) {
-		return resolved->bytes;
+		if (!resolved->bytes.isEmpty()) {
+			return resolved->bytes;
+		}
+		if (resolved->data) {
+			const auto original = resolved->data->original();
+			if (!original.isNull()) {
+				auto buffer = QByteArray();
+				auto io = QBuffer(&buffer);
+				if (io.open(QIODevice::WriteOnly)) {
+					const auto format = original.hasAlphaChannel() ? "PNG" : "JPG";
+					if (original.save(&io, format, 92)) {
+						return buffer;
+					}
+				}
+			}
+		}
 	}
 	return QByteArray();
 }
@@ -110,9 +126,11 @@ void PhotoMedia::set(
 			Qt::KeepAspectRatio,
 			Qt::SmoothTransformation);
 	}
+	const auto hasDiskCache = bool(_owner->location(size).file().cacheKey())
+		|| bool(_owner->location(goodFor).file().cacheKey());
 	_images[index] = PhotoImage{
 		.data = std::make_unique<Image>(std::move(image)),
-		.bytes = std::move(bytes),
+		.bytes = hasDiskCache ? QByteArray() : std::move(bytes),
 		.goodFor = goodFor,
 	};
 	_owner->session().notifyDownloaderTaskFinished();

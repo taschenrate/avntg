@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "dialogs/ui/dialogs_layout.h"
 
+#include "avntg/avntg_glass.h"
 #include "avntg/avntg_settings.h"
 #include "base/options.h"
 #include "core/ui_integration.h"
@@ -505,7 +506,17 @@ void PaintRow(
 	if (swipeTranslation) {
 		p.translate(swipeMirrored ? swipeTranslation : -swipeTranslation, 0);
 	}
-	p.fillRect(geometry, bg);
+	if (AvnTg::Glass::IsEnabled() && (context.active || context.selected)) {
+		p.fillRect(geometry, context.currentBg);
+		AvnTg::Glass::PaintGlassPill(
+			p,
+			geometry.adjusted(6, 2, -6, -2),
+			10,
+			context.active,
+			context.selected);
+	} else {
+		p.fillRect(geometry, bg);
+	}
 	if (!(flags & Flag::TopicJumpRipple)) {
 		auto ripple = context.active
 			? st::dialogsRippleBgActive

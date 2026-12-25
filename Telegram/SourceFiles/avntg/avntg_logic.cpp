@@ -431,4 +431,31 @@ ConfigExportDecision EvaluateConfigExport(
 	return { true, requestIncludeSecrets, {} };
 }
 
+int ClampGlassBlur(int value) {
+	return std::clamp(value, 0, 40);
+}
+
+int ClampGlassPanelOpacity(int value) {
+	return std::clamp(value, 30, 85);
+}
+
+int ClampGlassBubbleOpacity(int value) {
+	return std::clamp(value, 35, 90);
+}
+
+int ClampRamLimitMb(int value) {
+	return std::clamp(value, 256, 1536);
+}
+
+RamPressureZone EvaluateRamPressure(uint64_t workingSetMb, int limitMb) {
+	const auto limit = static_cast<uint64_t>(ClampRamLimitMb(limitMb));
+	if (workingSetMb * 100ULL > limit * 95ULL) {
+		return RamPressureZone::Hard;
+	}
+	if (workingSetMb * 100ULL > limit * 80ULL) {
+		return RamPressureZone::Soft;
+	}
+	return RamPressureZone::Normal;
+}
+
 } // namespace AvnTg

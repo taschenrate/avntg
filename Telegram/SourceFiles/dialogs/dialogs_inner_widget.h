@@ -170,6 +170,7 @@ public:
 
 	void clearFilter();
 	void refresh(bool toTop = false);
+	static void TrimAllOffscreenCaches();
 	void refreshEmpty();
 	void resizeEmpty();
 
@@ -435,6 +436,7 @@ private:
 
 	[[nodiscard]] bool animatedPreviewCached(not_null<Row*> row);
 	void invalidateCachedRow(uint64 rowId);
+	void trimOffscreenCaches();
 	void invalidateLoadedUserpics();
 	void paintCachedRowOverlays(
 		QPainter &p,

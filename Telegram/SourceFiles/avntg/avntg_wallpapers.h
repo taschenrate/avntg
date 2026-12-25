@@ -46,6 +46,8 @@ public:
 
 	[[nodiscard]] rpl::producer<> repaintRequests() const;
 	bool paint(QPainter &p, QSize fill, QRect clip, bool paused);
+	[[nodiscard]] QImage currentWallpaperImage();
+	void trimMemory(bool aggressive);
 
 private:
 	BackgroundEngine();
