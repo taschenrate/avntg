@@ -10,6 +10,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_chat_filters.h"
 #include "apiwrap.h"
 #include "avntg/avntg_logic.h"
+#include "avntg/avntg_settings.h"
+#include "avntg/avntg_side_rail.h"
 #include "avntg/settings_avntg.h"
 #include "base/event_filter.h"
 #include "base/options.h"
@@ -151,14 +153,21 @@ void FiltersMenu::setup() {
 
 	_parent->heightValue(
 	) | rpl::on_next([=](int height) {
-		const auto width = st::windowFiltersWidth;
-		_outer.setGeometry({ 0, 0, width, height });
-		_menu.resizeToWidth(width);
-		_menu.move(0, 0);
-		_scroll.setGeometry(
-			{ 0, _menu.height(), width, height - _menu.height() });
-		_container->resizeToWidth(width);
-		_container->move(0, 0);
+		updateMenuGeometry(height);
+	}, _outer.lifetime());
+
+	_outer.events() | rpl::on_next([=](not_null<QEvent*> e) {
+		if (e->type() == QEvent::ContextMenu) {
+			AvnTg::SideRail::ShowSettingsBox(_session);
+		}
+	}, _outer.lifetime());
+
+	rpl::merge(
+		AvnTg::Settings::instance().sideRailChanged(),
+		AvnTg::Settings::instance().ghostChanged(),
+		AvnTg::Settings::instance().streamerChanged()
+	) | rpl::on_next([=] {
+		rebuildSideRail();
 	}, _outer.lifetime());
 
 	auto premium = Data::AmPremiumValue(&_session->session());
@@ -463,7 +472,92 @@ void FiltersMenu::refresh() {
 	}
 }
 
+void FiltersMenu::updateMenuGeometry(int height) {
+	const auto width = st::windowFiltersWidth;
+	_outer.setGeometry({ 0, 0, width, height });
+	const auto showMenu = AvnTg::SideRail::ShowMenuButton();
+	_menu.setVisible(showMenu);
+	_menu.resizeToWidth(width);
+	_menu.move(0, 0);
+	const auto top = showMenu ? _menu.height() : 0;
+	_scroll.setGeometry({ 0, top, width, std::max(0, height - top) });
+	_container->resizeToWidth(width);
+	_container->move(0, 0);
+}
+
+void FiltersMenu::rebuildSideRail() {
+	if (!_railTop || !_railBottom) {
+		return;
+	}
+	while (_railTop->count() > 0) {
+		delete _railTop->widgetAt(0);
+	}
+	while (_railBottom->count() > 0) {
+		delete _railBottom->widgetAt(0);
+	}
+	if (_setup) {
+		_setup->setVisible(AvnTg::SideRail::ShowEditButton());
+	}
+	updateMenuGeometry(_outer.height());
+
+	const auto navPos = AvnTg::SideRail::NavPosition();
+	if (navPos == 2) {
+		_container->resizeToWidth(_outer.width());
+		return;
+	}
+	const auto target = (navPos == 0) ? _railTop : _railBottom;
+	const auto width = st::windowFiltersWidth;
+	const auto itemH = AvnTg::SideRail::ItemHeight();
+	for (const auto &id : AvnTg::SideRail::ActiveIds()) {
+		const auto def = AvnTg::SideRail::FindItem(id);
+		if (!def || !def->icon) {
+			continue;
+		}
+		const auto btn = target->add(object_ptr<Ui::AbstractButton>(target));
+		btn->resize(width, itemH);
+		btn->setCursor(style::cur_pointer);
+		btn->setToolTip(def->title);
+		btn->setAccessibleName(def->title);
+		btn->setClickedCallback([=] {
+			AvnTg::SideRail::TriggerItem(_session, id);
+		});
+		btn->events() | rpl::on_next([=](not_null<QEvent*> e) {
+			if (e->type() == QEvent::Enter || e->type() == QEvent::Leave) {
+				btn->update();
+			} else if (e->type() == QEvent::ContextMenu) {
+				AvnTg::SideRail::ShowSettingsBox(_session);
+			}
+		}, btn->lifetime());
+		const auto icon = def->icon;
+		btn->paintRequest() | rpl::on_next([=](QRect) {
+			auto p = QPainter(btn);
+			auto hq = PainterHighQualityEnabler(p);
+			const auto active = AvnTg::SideRail::IsItemActive(id);
+			const auto over = btn->isOver();
+			if (active || over) {
+				const auto pill = btn->rect().adjusted(8, 4, -8, -4);
+				p.setPen(active
+					? QPen(QColor(255, 165, 100, 140), 1.0)
+					: QPen(Qt::NoPen));
+				p.setBrush(active
+					? QColor(255, 107, 0, 88)
+					: QColor(255, 220, 190, 22));
+				p.drawRoundedRect(pill, 10, 10);
+			}
+			const auto color = active
+				? QColor(255, 165, 100)
+				: over
+				? st::windowFg->c
+				: st::windowSubTextFg->c;
+			icon->paintInCenter(p, btn->rect(), color);
+		}, btn->lifetime());
+		btn->show();
+	}
+	_container->resizeToWidth(_outer.width());
+}
+
 void FiltersMenu::setupList() {
+	_railTop = _container->add(object_ptr<Ui::VerticalLayout>(_container));
 	_list = _container->add(object_ptr<TabListLayout>(_container));
 	_list->setAccessibleName(tr::lng_filters_title(tr::now));
 	_setup = prepareButton(
@@ -471,6 +565,8 @@ void FiltersMenu::setupList() {
 		-1,
 		{ TextWithEntities{ tr::lng_filters_setup(tr::now) } },
 		Ui::FilterIcon::Edit);
+	_railBottom = _container->add(object_ptr<Ui::VerticalLayout>(_container));
+	rebuildSideRail();
 	_reorder = std::make_unique<Ui::VerticalLayoutReorder>(_list, &_scroll);
 
 	_reorder->updates(

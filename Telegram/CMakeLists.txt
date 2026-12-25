@@ -269,12 +269,22 @@ PRIVATE
     avntg/avntg_ghost.h
     avntg/avntg_glass.cpp
     avntg/avntg_glass.h
+    avntg/avntg_litegram.cpp
+    avntg/avntg_litegram.h
+    avntg/avntg_live_wallpapers.cpp
+    avntg/avntg_live_wallpapers.h
     avntg/avntg_logic.cpp
     avntg/avntg_logic.h
     avntg/avntg_memory.cpp
     avntg/avntg_memory.h
+    avntg/avntg_pdf_viewer.cpp
+    avntg/avntg_pdf_viewer.h
     avntg/avntg_settings.cpp
     avntg/avntg_settings.h
+    avntg/avntg_side_rail.cpp
+    avntg/avntg_side_rail.h
+    avntg/avntg_typing_anim.cpp
+    avntg/avntg_typing_anim.h
     avntg/avntg_wallpapers.cpp
     avntg/avntg_wallpapers.h
     avntg/settings_avntg.cpp

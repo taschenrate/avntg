@@ -10,8 +10,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "avntg/avntg_ai_client.h"
 #include "avntg/avntg_cold_archive_box.h"
 #include "avntg/avntg_ghost.h"
+#include "avntg/avntg_litegram.h"
+#include "avntg/avntg_live_wallpapers.h"
 #include "avntg/avntg_memory.h"
 #include "avntg/avntg_settings.h"
+#include "avntg/avntg_side_rail.h"
+#include "avntg/avntg_typing_anim.h"
 #include "avntg/avntg_wallpapers.h"
 #include "core/application.h"
 #include "core/core_settings.h"
@@ -430,6 +434,38 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 		ReactiveFlag([](const auto &s) { return s.localSearchFirst(); }),
 		[] { return ::AvnTg::Settings::instance().localSearchFirst(); },
 		[](bool value) { ::AvnTg::Settings::instance().setLocalSearchFirst(value); });
+	AddToggle(
+		builder,
+		u"avntg/pdf/enabled"_q,
+		u"Встроенный просмотрщик PDF (WinRT)"_q,
+		&st::menuIconNewWindow,
+		{ u"pdf"_q, u"просмотрщик"_q, u"документы"_q },
+		ReactiveFlag([](const auto &s) { return s.pdfViewerEnabled(); }),
+		[] { return ::AvnTg::Settings::instance().pdfViewerEnabled(); },
+		[](bool value) { ::AvnTg::Settings::instance().setPdfViewerEnabled(value); });
+	builder.addButton({
+		.id = u"avntg/typing/open"_q,
+		.title = rpl::single(u"Анимация набора текста и частиц"_q),
+		.icon = { &st::menuIconEdit },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().typingAnimChanged()
+		) | rpl::map([] {
+			return ::AvnTg::TypingAnim::SummaryLabel();
+		}),
+		.onClick = [=] { ::AvnTg::TypingAnim::ShowSettingsBox(controller); },
+	});
+	builder.addButton({
+		.id = u"avntg/siderail/open"_q,
+		.title = rpl::single(u"Настроить боковую панель (Side Rail)"_q),
+		.icon = { &st::menuIconManage },
+		.onClick = [=] { ::AvnTg::SideRail::ShowSettingsBox(controller); },
+	});
+	builder.addButton({
+		.id = u"avntg/litegram/open"_q,
+		.title = rpl::single(u"LiteGram — скрытие лишних пунктов"_q),
+		.icon = { &st::menuIconDelete },
+		.onClick = [=] { ::AvnTg::LiteGram::ShowSettingsBox(controller); },
+	});
 
 	builder.addSkip();
 	builder.addDivider();
@@ -772,12 +808,14 @@ void AddAvnTgBackgroundControls(Builder::SectionBuilder &builder) {
 		}),
 		.onClick = [=] {
 			static const auto kModes = std::vector<QString>{
+				u"live"_q,
 				u"animated"_q,
 				u"static"_q,
 				u"theme"_q,
 			};
 			static const auto kLabels = std::vector<QString>{
-				u"Анимированный (живой фон)"_q,
+				u"Живые видео-обои (21)"_q,
+				u"Анимированный (процедурный)"_q,
 				u"Статические обои AvnTG (20)"_q,
 				u"Стандартный фон темы Telegram"_q,
 			};
@@ -793,6 +831,52 @@ void AddAvnTgBackgroundControls(Builder::SectionBuilder &builder) {
 						::AvnTg::Settings::instance().setBgMode(kModes[selected]);
 						controller->showToast(
 							u"Режим фона: %1"_q.arg(::AvnTg::BackgroundModeTitle(kModes[selected])));
+					}
+				},
+			}));
+		},
+	});
+	builder.addButton({
+		.id = u"avntg/bg/live"_q,
+		.title = rpl::single(u"Живые видео-обои (21)"_q),
+		.icon = { &st::menuIconGif },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().backgroundChanged()
+		) | rpl::map([] {
+			return ::AvnTg::LiveWallpapers::Name(::AvnTg::Settings::instance().bgLiveId());
+		}),
+		.onClick = [=] {
+			auto labels = std::vector<QString>();
+			const auto count = ::AvnTg::LiveWallpapers::Count();
+			labels.reserve(count);
+			for (auto i = 1; i <= count; ++i) {
+				labels.push_back(::AvnTg::LiveWallpapers::FullTitle(i));
+			}
+			const auto cur = ::AvnTg::Settings::instance().bgLiveId();
+			controller->show(Box(SingleChoiceBox, SingleChoiceBoxArgs{
+				.title = rpl::single(u"Живые видео-обои (21)"_q),
+				.options = labels,
+				.initialSelection = std::clamp(cur - 1, 0, count - 1),
+				.callback = [=](int selected) {
+					if (selected >= 0 && selected < count) {
+						const auto id = selected + 1;
+						auto &s = ::AvnTg::Settings::instance();
+						s.setBgLiveId(id);
+						s.setBgMode(u"live"_q);
+						if (::AvnTg::LiveWallpapers::CachedPath(id).isEmpty()) {
+							controller->showToast(u"Загрузка видео-обоев: %1..."_q
+								.arg(::AvnTg::LiveWallpapers::Name(id)));
+							::AvnTg::LiveWallpapers::DownloadVideo(
+								id,
+								crl::guard(controller, [=](QString saved) {
+									controller->showToast(saved.isEmpty()
+										? u"Не удалось загрузить видео-обои"_q
+										: u"Готово: %1"_q.arg(::AvnTg::LiveWallpapers::Name(id)));
+								}));
+						} else {
+							controller->showToast(u"Видео-обои: %1"_q
+								.arg(::AvnTg::LiveWallpapers::Name(id)));
+						}
 					}
 				},
 			}));
@@ -1061,6 +1145,55 @@ void AddAvnTgGlassControls(Builder::SectionBuilder &builder) {
 		[] { return ::AvnTg::Settings::instance().glassBorderEnabled(); },
 		[](bool value) { ::AvnTg::Settings::instance().setGlassBorderEnabled(value); },
 		ReactiveFlag([](const auto &s) { return s.glassEnabled(); }));
+	AddToggle(
+		builder,
+		u"avntg/glass/true_clear"_q,
+		u"True Clear — прозрачное окно Windows"_q,
+		&st::menuIconStealth,
+		{ u"clear"_q, u"прозрачность"_q, u"окно"_q },
+		ReactiveFlag([](const auto &s) { return s.trueClearEnabled(); }),
+		[] { return ::AvnTg::Settings::instance().trueClearEnabled(); },
+		[](bool value) { ::AvnTg::Settings::instance().setTrueClearEnabled(value); });
+	builder.addButton({
+		.id = u"avntg/glass/true_clear_opacity"_q,
+		.title = rpl::single(u"Прозрачность окна True Clear"_q),
+		.icon = { &st::menuIconPhoto },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().glassChanged()
+		) | rpl::map([] {
+			return u"%1%"_q.arg(::AvnTg::Settings::instance().trueClearOpacity());
+		}),
+		.onClick = [=] {
+			static const auto kValues = std::array<int, 6>{ 50, 65, 75, 85, 88, 95 };
+			static const auto kLabels = std::vector<QString>{
+				u"50% (сильная прозрачность)"_q,
+				u"65%"_q,
+				u"75%"_q,
+				u"85%"_q,
+				u"88% (стандарт)"_q,
+				u"95% (едва прозрачно)"_q,
+			};
+			const auto cur = ::AvnTg::Settings::instance().trueClearOpacity();
+			auto idx = 4;
+			for (size_t i = 0; i < kValues.size(); ++i) {
+				if (kValues[i] == cur) {
+					idx = int(i);
+					break;
+				}
+			}
+			controller->show(Box(SingleChoiceBox, SingleChoiceBoxArgs{
+				.title = rpl::single(u"Прозрачность окна Windows"_q),
+				.options = kLabels,
+				.initialSelection = idx,
+				.callback = [=](int selected) {
+					if (selected >= 0 && selected < int(kValues.size())) {
+						::AvnTg::Settings::instance().setTrueClearOpacity(kValues[selected]);
+					}
+				},
+			}));
+		},
+		.shown = ReactiveFlag([](const auto &s) { return s.trueClearEnabled(); }),
+	});
 	builder.addSkip();
 	builder.addDividerText(rpl::single(
 		u"Эффект матового тёмного стекла с янтарными гранями работает поверх статических и анимированных фонов AvnTG без артефактов прозрачности Windows."_q));

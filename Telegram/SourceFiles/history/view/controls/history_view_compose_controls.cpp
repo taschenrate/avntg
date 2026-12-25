@@ -12,6 +12,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_forward_reply.h"
 #include "api/api_global_privacy.h"
 #include "apiwrap.h"
+#include "avntg/avntg_settings.h"
+#include "avntg/avntg_typing_anim.h"
 #include "base/platform/base_platform_info.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "base/call_delayed.h"
@@ -3009,6 +3011,12 @@ void ComposeControls::init() {
 	_tabbedSelectorToggle->setAccessibleName(tr::lng_emoji_sticker_gif(tr::now));
 
 	initField();
+	AvnTg::TypingAnim::Attach(_field.get());
+	AvnTg::Settings::instance().liteGramChanged(
+	) | rpl::on_next([=] {
+		updateControlsVisibility();
+		updateControlsGeometry(_wrap->size());
+	}, _wrap->lifetime());
 	initTabbedSelector();
 	initSendButton();
 	initAiButton();
@@ -5538,7 +5546,12 @@ void ComposeControls::updateControlsVisibility() {
 		_botMenu->show();
 	}
 	if (_attachToggle) {
-		_attachToggle->setVisible(!_replaceMedia);
+		_attachToggle->setVisible(
+			!_replaceMedia && !AvnTg::Settings::instance().liteHideAttachBtn());
+	}
+	if (_tabbedSelectorToggle && !_botKeyboardHide) {
+		_tabbedSelectorToggle->setVisible(
+			!AvnTg::Settings::instance().liteHideEmojiBtn());
 	}
 	if (_scheduled) {
 		_scheduled->setVisible(!hide);

@@ -708,33 +708,61 @@ void MainMenu::setupMenu() {
 			object_ptr<Ui::PlainShadow>(_menu),
 			{ 0, st::mainMenuSkip, 0, st::mainMenuSkip });
 
-		AddMyChannelsBox(addAction(
+		const auto addLiteAction = [&](
+				rpl::producer<QString> text,
+				IconDescriptor &&descriptor,
+				rpl::producer<bool> shown) {
+			const auto wrap = _menu->add(
+				object_ptr<Ui::SlideWrap<Ui::SettingsButton>>(
+					_menu,
+					CreateButtonWithIcon(
+						_menu,
+						std::move(text),
+						st::mainMenuButton,
+						std::move(descriptor))));
+			wrap->toggleOn(std::move(shown));
+			wrap->finishAnimating();
+			return wrap->entity();
+		};
+		const auto liteShown = [](auto getter) {
+			return rpl::single(rpl::empty) | rpl::then(
+				AvnTg::Settings::instance().liteGramChanged()
+			) | rpl::map([getter] {
+				return !getter(AvnTg::Settings::instance());
+			}) | rpl::distinct_until_changed();
+		};
+
+		AddMyChannelsBox(addLiteAction(
 			tr::lng_create_group_title(),
-			{ &st::menuIconGroups }
+			{ &st::menuIconGroups },
+			liteShown([](const AvnTg::Settings &s) { return s.liteHideCreate(); })
 		), controller, true)->addClickHandler([=](Qt::MouseButton which) {
 			if (which == Qt::LeftButton) {
 				controller->showNewGroup();
 			}
 		});
 
-		AddMyChannelsBox(addAction(
+		AddMyChannelsBox(addLiteAction(
 			tr::lng_create_channel_title(),
-			{ &st::menuIconChannel }
+			{ &st::menuIconChannel },
+			liteShown([](const AvnTg::Settings &s) { return s.liteHideCreate(); })
 		), controller, false)->addClickHandler([=](Qt::MouseButton which) {
 			if (which == Qt::LeftButton) {
 				controller->showNewChannel();
 			}
 		});
 
-		addAction(
+		addLiteAction(
 			tr::lng_menu_contacts(),
-			{ &st::menuIconUserShow }
+			{ &st::menuIconUserShow },
+			liteShown([](const AvnTg::Settings &s) { return s.liteHideContacts(); })
 		)->setClickedCallback([=] {
 			controller->show(PrepareContactsBox(controller));
 		});
-		addAction(
+		addLiteAction(
 			tr::lng_menu_calls(),
-			{ &st::menuIconPhone }
+			{ &st::menuIconPhone },
+			liteShown([](const AvnTg::Settings &s) { return s.liteHideCalls(); })
 		)->setClickedCallback([=] {
 			::Calls::ShowCallsBox(controller);
 		});
@@ -748,9 +776,13 @@ void MainMenu::setupMenu() {
 		addBadgedAction(
 			tr::lng_wallet_menu(),
 			{ &st::walletMenuIcon },
-			session->appConfig().value(
-			) | rpl::map([=] {
-				return session->appConfig().walletAvailable();
+			rpl::combine(
+				session->appConfig().value() | rpl::map([=] {
+					return session->appConfig().walletAvailable();
+				}),
+				liteShown([](const AvnTg::Settings &s) { return s.liteHideWallet(); })
+			) | rpl::map([](bool available, bool visible) {
+				return available && visible;
 			}) | rpl::distinct_until_changed(),
 			QDate(2026, 10, 9),
 			14

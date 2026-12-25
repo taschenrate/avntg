@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "avntg/avntg_wallpapers.h"
 
+#include "avntg/avntg_live_wallpapers.h"
 #include "avntg/avntg_settings.h"
 #include "ui/painter.h"
 
@@ -156,6 +157,8 @@ QString AnimatedWallpaperShortTitle(const QString &id) {
 QString BackgroundModeTitle(const QString &mode) {
 	if (mode == u"animated"_q) {
 		return u"Анимированный"_q;
+	} else if (mode == u"live"_q) {
+		return u"Живые видео (21)"_q;
 	} else if (mode == u"static"_q) {
 		return u"Статика (20)"_q;
 	}
@@ -172,6 +175,10 @@ BackgroundEngine::BackgroundEngine()
 	Settings::instance().backgroundChanged(
 	) | rpl::on_next([=] {
 		onSettingsChanged();
+	}, _lifetime);
+	LiveWallpapers::RepaintRequests(
+	) | rpl::on_next([=] {
+		_repaintRequests.fire({});
 	}, _lifetime);
 }
 
@@ -289,7 +296,14 @@ bool BackgroundEngine::paintStatic(
 }
 
 QImage BackgroundEngine::currentWallpaperImage() {
-	const auto id = Settings::instance().bgStaticId();
+	const auto &settings = Settings::instance();
+	if (settings.bgMode() == u"live"_q) {
+		const auto frame = LiveWallpapers::CurrentFrame();
+		if (!frame.isNull()) {
+			return frame;
+		}
+	}
+	const auto id = settings.bgStaticId();
 	if (_cachedRawId != id || _cachedRaw.isNull()) {
 		const auto path = resolveStaticPath(id);
 		if (path.isEmpty()) {
@@ -315,6 +329,7 @@ void BackgroundEngine::trimMemory(bool aggressive) {
 		_cachedRaw = QImage();
 		_cachedRawId.clear();
 	}
+	LiveWallpapers::TrimMemory(aggressive);
 }
 
 bool BackgroundEngine::paint(
@@ -331,6 +346,12 @@ bool BackgroundEngine::paint(
 		return false;
 	}
 	if (mode == u"static"_q) {
+		return paintStatic(p, fill, clip, settings.bgStaticId());
+	}
+	if (mode == u"live"_q) {
+		if (LiveWallpapers::Paint(p, fill, clip, paused)) {
+			return true;
+		}
 		return paintStatic(p, fill, clip, settings.bgStaticId());
 	}
 	if (mode != u"animated"_q) {

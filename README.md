@@ -1,104 +1,86 @@
-# [Telegram Desktop][telegram_desktop] – Official Messenger
+# AvnTG
 
-This is the complete source code and the build instructions for the official [Telegram][telegram] messenger desktop client, based on the [Telegram API][telegram_api] and the [MTProto][telegram_proto] secure protocol.
+[![Windows x64 Release](https://github.com/taschenrate/avntg/actions/workflows/avntg-win.yml/badge.svg?branch=avntg-main)](https://github.com/taschenrate/avntg/actions/workflows/avntg-win.yml)
+![Base](https://img.shields.io/badge/Telegram%20Desktop-7.5.3-ff6b00)
+![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0d0d0f)
+![License](https://img.shields.io/badge/License-GPLv3-ff6b00)
 
-[![Version](https://badge.fury.io/gh/telegramdesktop%2Ftdesktop.svg)](https://github.com/telegramdesktop/tdesktop/releases)
-[![Build Status](https://github.com/telegramdesktop/tdesktop/workflows/Windows./badge.svg)](https://github.com/telegramdesktop/tdesktop/actions)
-[![Build Status](https://github.com/telegramdesktop/tdesktop/workflows/MacOS./badge.svg)](https://github.com/telegramdesktop/tdesktop/actions)
-[![Build Status](https://github.com/telegramdesktop/tdesktop/workflows/Linux./badge.svg)](https://github.com/telegramdesktop/tdesktop/actions)
-[![Built with Depot](https://img.shields.io/badge/Built%20with-Depot.dev-46A75A)](https://depot.dev)
+**AvnTG** — кастомный нативный Windows x64 клиент на базе официального исходного кода **Telegram Desktop 7.5.3** (C++/Qt 6), оформленный в тёмно-оранжевом обсидиановом стиле (`#0d0d0f` / `#ff6b00`) с акцентом на визуал, приватность и низкое потребление ОЗУ.
 
-[![Preview of Telegram Desktop][preview_image]][preview_image_url]
+> Интерфейс и управление остаются привычными, как в классическом Telegram Desktop — все улучшения встроены нативно поверх оригинального клиента без браузерных обёрток.
 
-The source code is published under GPLv3 with OpenSSL exception, the license is available [here][license].
+---
 
-## Supported systems
+## Возможности
 
-The latest version is available for
+### Дизайн и визуальные эффекты
+- **Фирменный стиль AvnTG** — тёмно-оранжевая тема по умолчанию, чистая иконка приложения (smoked glass + янтарный самолётик) и переработанная иконка в системном трее Windows с контрастным индикатором уведомлений.
+- **Glass UI (матовое стекло)** — единый кэш размытого среза обоев для шапки чата, панели ввода, списка диалогов и панели профиля; полупрозрачные стеклянные пузыри сообщений (обсидиановые входящие и тёмно-оранжевые исходящие), блики, 1px грани и плашки активного чата. Настройка размытия (`0–40`), прозрачности панелей (`35–85%`) и сообщений (`40–90%`).
+- **True Clear** — настоящая полупрозрачность окна Windows (`50–95%`), применяемая ко всем верхнеуровневым окнам в реальном времени.
+- **Три типа фонов чатов**:
+  - **20 статических обоев** Full HD в стиле obsidian/amber (`avntg_wallpapers/`).
+  - **4 процедурных анимированных фона** (`Amber Matrix`, `Terminal Logs`, `Hex & Signal`, `Floating Embers`) с настройкой масштаба символов и частиц (`75–200%`) и автопаузой при сворачивании.
+  - **21 живые видео-обои (720p MP4)** (`Неон`, `Космос`, `Абстракт`, `Ночной дождь`, `Ночной город`, `Океан`, `Зимний снег`, `Огонь и искры`) с потоковым кэшированием, FFmpeg-декодером в отдельном потоке и плавным зацикливанием.
+- **Анимация набора текста и частиц** — 6 стилей (`Пульс`, `Прыжок`, `Свечение`, `Искры`, `Волна`, `Печатная машинка`), 5 палитр (включая фирменный `#ff6b00`), плавный скользящий курсор, эффекты стирания и настройка скорости, яркости и размера.
+- **Настраиваемая боковая панель (Side Rail)** — быстрый доступ к разделам (`Избранное`, `Архив`, `Режим призрака`, `Режим стримера`, `Настройки AvnTG`, `Настройки`, `Поиск`, `Звонки`, `Контакты`, `Ночной режим`), положение `Сверху / Снизу / Скрыть`, компактный режим и изменение порядка кнопок.
 
-* [Windows 7 and above (64 bit)](https://telegram.org/dl/desktop/win64) ([portable](https://telegram.org/dl/desktop/win64_portable))
-* [Windows 7 and above (32 bit)](https://telegram.org/dl/desktop/win) ([portable](https://telegram.org/dl/desktop/win_portable))
-* [macOS 10.13 and above](https://telegram.org/dl/desktop/mac)
-* [Linux static build for 64 bit](https://telegram.org/dl/desktop/linux)
-* [Snap](https://snapcraft.io/telegram-desktop)
-* [Flatpak](https://flathub.org/apps/details/org.telegram.desktop)
+### Минимализм и продуктивность
+- **LiteGram** — мгновенное скрытие лишних пунктов интерфейса: Кошелёк / TON, Звёзды, Подарки, Telegram Premium, Бизнес, Звонки, Контакты, создание групп/каналов, кнопки эмодзи и вложений. Есть быстрые пресеты «Скрыть монетизацию» и «Показать всё обратно».
+- **Встроенный просмотрщик PDF** — нативный рендер страниц через Windows WinRT (`Windows.Data.Pdf`) с ленивой подгрузкой, LRU-кэшем и кнопкой открытия во внешнем приложении.
+- **Умные папки и интерфейс** — папки над чатами (можно переключить на боковую панель), иконочные папки «Люди» и «Чаты», отключаемая папка «Каналы», отображение `@username` рядом с именем, скрытие Историй (Stories) и локальный поиск по умолчанию.
+- **Без лимита на количество аккаунтов** — поддержка любого числа подключённых аккаунтов.
 
-## Old system versions
+### AI-редактор и текст
+- **Авто-точка при отправке** — автоматически ставит точку в конце сообщения (не трогает команды, ссылки и завершённую пунктуацию), работает офлайн без API-ключа.
+- **Встроенный AI-редактор** — карточка над полем ввода (кнопка `AI`) с поддержкой `Gemini`, `Groq`, `OpenAI` и кастомных endpoint URL, 4 настраиваемых тем (`Пунктуация`, `Dev`, `Вежливый`, `Коротко`) и шифрованием API-ключа через Windows DPAPI.
 
-Version **4.9.9** was the last that supports older systems
+### Приватность и безопасность
+- **Режим стримера** — скрывает `@username`, телефоны, превью других чатов, Архив, Суб-архив и автозагрузку медиа с гибкими переключателями для показа сообщений и ников в открытом чате.
+- **Режим призрака (Ghost Mode)** — скрывает статус «в сети», автопрочтение и «печатает...»; перед действием, которое раскроет активность, показывает предупреждение с точным списком того, что станет видно.
+- **Суб-архив (Cold Archive)** — скрываемый раздел внутри Архива для заморозки чатов с опциональной защитой по PIN.
 
-* [macOS 10.12](https://github.com/telegramdesktop/tdesktop/releases/tag/v4.9.9)
-* [Linux with glibc < 2.28 static build](https://github.com/telegramdesktop/tdesktop/releases/tag/v4.9.9)
+### Оптимизация и ОЗУ
+- **RAM Limiter (Soft / Hard)** — контроль потребления памяти по реальному `PrivateWorkingSetSize` (совпадает с Диспетчером задач Windows), лимит `256–1536 МБ`, автоматическая очистка на старте и при сворачивании, кнопка ручной очистки с отчётом `До → После`.
+- **Оптимизация `PhotoMedia`** — фото с дисковым кэшем не дублируют сжатые байты в ОЗУ (ленивая пересборка с сохранением PNG-альфы).
+- **Ограниченный кэш списка чатов** — потолок на offscreen-кэш строк диалогов с централизованным сбросом при очистке памяти.
 
-Version **2.4.4** was the last that supports older systems
+---
 
-* [OS X 10.10 and 10.11](https://updates.tdesktop.com/tosx/tsetup-osx.2.4.4.dmg)
-* [Linux static build for 32 bit](https://updates.tdesktop.com/tlinux32/tsetup32.2.4.4.tar.xz)
+## Установка и обновление
 
-Version **1.8.15** was the last that supports older systems
+1. Откройте вкладку [Actions → AvnTG Windows Release](https://github.com/taschenrate/avntg/actions/workflows/avntg-win.yml).
+2. Выберите последнюю зелёную сборку и скачайте артефакт `AvnTG-win64-portable.zip`.
+3. Распакуйте архив в удобную папку (рядом с `AvnTG.exe` должна лежать папка `avntg_wallpapers/`).
+4. При обновлении закройте запущенный `AvnTG.exe` и замените бинарник и `avntg_wallpapers/`, сохранив `tdata/` и `avntg_config.json`.
 
-* [Windows XP and Vista](https://updates.tdesktop.com/tsetup/tsetup.1.8.15.exe) ([portable](https://updates.tdesktop.com/tsetup/tportable.1.8.15.zip))
-* [OS X 10.8 and 10.9](https://updates.tdesktop.com/tmac/tsetup.1.8.15.dmg)
-* [OS X 10.6 and 10.7](https://updates.tdesktop.com/tmac32/tsetup32.1.8.15.dmg)
+---
 
-## Third-party
+## Конфигурация
 
-* Qt 6 ([LGPL](http://doc.qt.io/qt-6/lgpl.html)) slightly patched
-* OpenSSL 3.2.1 ([Apache License 2.0](https://openssl-library.org/source/license/apache-license-2.0.txt))
-* WebRTC ([New BSD License](https://github.com/desktop-app/tg_owt/blob/master/LICENSE))
-* zlib ([zlib License](http://www.zlib.net/zlib_license.html))
-* LZMA SDK 9.20 ([public domain](http://www.7-zip.org/sdk.html))
-* liblzma ([public domain](http://tukaani.org/xz/))
-* Google Breakpad ([License](https://chromium.googlesource.com/breakpad/breakpad/+/master/LICENSE))
-* Google Crashpad ([Apache License 2.0](https://chromium.googlesource.com/crashpad/crashpad/+/master/LICENSE))
-* GYP ([BSD License](https://github.com/bnoordhuis/gyp/blob/master/LICENSE))
-* Ninja ([Apache License 2.0](https://github.com/ninja-build/ninja/blob/master/COPYING))
-* OpenAL Soft ([LGPL](https://github.com/kcat/openal-soft/blob/master/COPYING))
-* Opus codec ([BSD License](http://www.opus-codec.org/license/))
-* FFmpeg ([LGPL](https://www.ffmpeg.org/legal.html))
-* Guideline Support Library ([MIT License](https://github.com/Microsoft/GSL/blob/master/LICENSE))
-* Range-v3 ([Boost License](https://github.com/ericniebler/range-v3/blob/master/LICENSE.txt))
-* Open Sans font ([Apache License 2.0](http://www.apache.org/licenses/LICENSE-2.0.html))
-* Vazirmatn font ([SIL Open Font License 1.1](https://github.com/rastikerdar/vazirmatn/blob/master/OFL.txt))
-* Emoji alpha codes ([MIT License](https://github.com/emojione/emojione/blob/master/extras/alpha-codes/LICENSE.md))
-* xxHash ([BSD License](https://github.com/Cyan4973/xxHash/blob/dev/LICENSE))
-* QR Code generator ([MIT License](https://github.com/nayuki/QR-Code-generator#license))
-* CMake ([New BSD License](https://github.com/Kitware/CMake/blob/master/Copyright.txt))
-* Hunspell ([LGPL](https://github.com/hunspell/hunspell/blob/master/COPYING.LESSER))
-* zxcvbn-c ([MIT License](https://github.com/tsyrogit/zxcvbn-c/blob/master/LICENSE.txt))
-* twidget ([BSD 3-Clause License](https://github.com/TelegramMessenger/twidget/blob/main/LICENSE))
-* litehtml ([BSD 3-Clause License](https://github.com/litehtml/litehtml/blob/master/LICENSE))
-* Gumbo ([Apache License 2.0](https://github.com/google/gumbo-parser/blob/master/COPYING))
-* Nova ([Mozilla Public License 2.0](https://github.com/trynova/nova/blob/main/LICENSE.md))
-* FrequencyWords by Hermit Dave ([Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/))
+Все настройки AvnTG хранятся локально в `avntg_config.json` рядом с `tdata/`:
+- Поддерживается **экспорт и импорт** конфигурации прямо из `Настройки → Настройки AvnTG` (секреты и API-ключи в экспорт не попадают в режиме стримера и по умолчанию исключаются).
+- API-ключ AI хранится отдельно в `avntg_secret.bin` под защитой **Windows DPAPI**.
 
-## Build instructions
+---
 
-* [Windows][win]
-* [macOS][mac]
-* [GNU/Linux using Docker][linux]
+## Сборка из исходников (Windows x64)
 
-[//]: # (LINKS)
-[telegram]: https://telegram.org
-[telegram_desktop]: https://desktop.telegram.org
-[telegram_api]: https://core.telegram.org
-[telegram_proto]: https://core.telegram.org/mtproto
-[license]: LICENSE
-[win]: docs/building-win.md
-[mac]: docs/building-mac.md
-[linux]: docs/building-linux.md
-[preview_image]: https://github.com/telegramdesktop/tdesktop/blob/dev/docs/assets/preview.png "Preview of Telegram Desktop"
-[preview_image_url]: https://raw.githubusercontent.com/telegramdesktop/tdesktop/dev/docs/assets/preview.png
+Проект собирается стандартным пайплайном Telegram Desktop через GitHub Actions ([avntg-win.yml](.github/workflows/avntg-win.yml)) или локально с Visual Studio 2022 и CMake — подробнее в [docs/building-win.md](docs/building-win.md).
 
-## Thanks to
+Юнит-тесты чистой логики AvnTG:
 
-<a href="https://depot.dev">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://depot.dev/assets/brand/1693758816/depot-logo-horizontal-on-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="https://depot.dev/assets/brand/1693758816/depot-logo-horizontal-on-light.svg">
-    <img alt="Depot" src="https://depot.dev/assets/brand/1693758816/depot-logo-horizontal-on-light.svg" width="150">
-  </picture>
-</a>
+```powershell
+g++ -std=c++20 -Wall -Wextra -ITelegram/SourceFiles `
+  Telegram/SourceFiles/avntg/avntg_logic.cpp `
+  Telegram/SourceFiles/avntg/avntg_logic_test.cpp `
+  -o avntg_logic_test.exe
+.\avntg_logic_test.exe
+```
 
-CI infrastructure sponsored by [Depot](https://depot.dev) — fast GitHub Actions runners.
+---
 
+## Благодарности и лицензия
+
+- Основано на [Telegram Desktop](https://github.com/telegramdesktop/tdesktop) (`v7.5.3`).
+- Отдельные идеи и модули (Glass UI, True Clear, оптимизация ОЗУ, живые обои, анимации ввода, Side Rail, LiteGram, WinRT PDF-просмотрщик) вдохновлены и адаптированы из [mawwki/mawgram](https://github.com/mawwki/mawgram).
+- Исходный код распространяется под лицензией **GPLv3 с исключением OpenSSL** — см. [LICENSE](LICENSE).

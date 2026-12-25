@@ -458,4 +458,36 @@ RamPressureZone EvaluateRamPressure(uint64_t workingSetMb, int limitMb) {
 	return RamPressureZone::Normal;
 }
 
+int ClampTrueClearOpacity(int value) {
+	return std::clamp(value, 35, 100);
+}
+
+int ClampLiveWallpaperId(int value) {
+	return std::clamp(value, 1, 21);
+}
+
+int ClampTypingStyle(int value) {
+	return std::clamp(value, 0, 5);
+}
+
+int ClampTypingColorMode(int value) {
+	return std::clamp(value, 0, 4);
+}
+
+int ClampTypingSpeed(int value) {
+	return std::clamp(value, 50, 200);
+}
+
+int ClampTypingIntensity(int value) {
+	return std::clamp(value, 30, 150);
+}
+
+int ClampTypingEffectSize(int value) {
+	return std::clamp(value, 60, 160);
+}
+
+int ClampSideRailNavPos(int value) {
+	return std::clamp(value, 0, 2);
+}
+
 } // namespace AvnTg

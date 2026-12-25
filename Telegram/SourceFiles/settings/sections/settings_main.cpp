@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_premium.h"
 #include "api/api_sensitive_content.h"
 #include "apiwrap.h"
+#include "avntg/avntg_settings.h"
 #include "avntg/settings_avntg.h"
 #include "base/platform/base_platform_info.h"
 #include "base/call_delayed.h"
@@ -513,6 +514,14 @@ void BuildPremiumSection(SectionBuilder &builder) {
 		return;
 	}
 
+	const auto liteShown = [](auto getter) {
+		return rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().liteGramChanged()
+		) | rpl::map([getter] {
+			return !getter(::AvnTg::Settings::instance());
+		}) | rpl::distinct_until_changed();
+	};
+
 	builder.addDivider();
 	builder.addSkip();
 
@@ -524,6 +533,7 @@ void BuildPremiumSection(SectionBuilder &builder) {
 			showOther(PremiumId());
 		},
 		.keywords = { u"subscription"_q },
+		.shown = liteShown([](const ::AvnTg::Settings &s) { return s.liteHidePremium(); }),
 	});
 
 	session->credits().load();
@@ -542,6 +552,7 @@ void BuildPremiumSection(SectionBuilder &builder) {
 			showOther(CreditsId());
 		},
 		.keywords = { u"stars"_q, u"balance"_q },
+		.shown = liteShown([](const ::AvnTg::Settings &s) { return s.liteHideStars(); }),
 	});
 
 	session->credits().tonLoad();
@@ -558,8 +569,14 @@ void BuildPremiumSection(SectionBuilder &builder) {
 			showOther(CurrencyId());
 		},
 		.keywords = { u"ton"_q, u"crypto"_q, u"wallet"_q },
-		.shown = session->credits().tonBalanceValue(
-		) | rpl::map([](CreditsAmount c) { return !c.empty(); }),
+		.shown = rpl::combine(
+			session->credits().tonBalanceValue() | rpl::map([](CreditsAmount c) {
+				return !c.empty();
+			}),
+			liteShown([](const ::AvnTg::Settings &s) { return s.liteHideWallet(); })
+		) | rpl::map([](bool hasBalance, bool visible) {
+			return hasBalance && visible;
+		}) | rpl::distinct_until_changed(),
 	});
 
 	builder.addButton({
@@ -568,6 +585,7 @@ void BuildPremiumSection(SectionBuilder &builder) {
 		.icon = { .icon = &st::menuIconShop },
 		.onClick = [=] { showOther(BusinessId()); },
 		.keywords = { u"work"_q, u"company"_q },
+		.shown = liteShown([](const ::AvnTg::Settings &s) { return s.liteHideBusiness(); }),
 	});
 
 	if (session->premiumCanBuy()) {
@@ -577,6 +595,7 @@ void BuildPremiumSection(SectionBuilder &builder) {
 			.icon = { .icon = &st::menuIconGiftPremium },
 			.onClick = [=] { Ui::ChooseStarGiftRecipient(controller); },
 			.keywords = { u"present"_q, u"send"_q },
+			.shown = liteShown([](const ::AvnTg::Settings &s) { return s.liteHideGifts(); }),
 		});
 	}
 

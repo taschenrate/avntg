@@ -25,6 +25,7 @@ namespace AvnTg::Glass {
 
 [[nodiscard]] bool IsEnabled();
 void Init();
+void ApplyTrueClear();
 void InvalidateCache();
 void TrimMemory(bool aggressive);
 void RepaintAllWindows();

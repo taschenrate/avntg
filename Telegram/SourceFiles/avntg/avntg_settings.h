@@ -80,6 +80,87 @@ public:
 	[[nodiscard]] bool trimMemoryOnMinimize() const;
 	void setTrimMemoryOnMinimize(bool value);
 
+	[[nodiscard]] bool trueClearEnabled() const;
+	void setTrueClearEnabled(bool value);
+
+	[[nodiscard]] int trueClearOpacity() const;
+	void setTrueClearOpacity(int value);
+
+	[[nodiscard]] int bgLiveId() const;
+	void setBgLiveId(int id);
+
+	[[nodiscard]] bool typingAnimEnabled() const;
+	void setTypingAnimEnabled(bool value);
+
+	[[nodiscard]] bool typingEraseEnabled() const;
+	void setTypingEraseEnabled(bool value);
+
+	[[nodiscard]] int typingStyle() const;
+	void setTypingStyle(int value);
+
+	[[nodiscard]] int typingColorMode() const;
+	void setTypingColorMode(int value);
+
+	[[nodiscard]] bool typingSmoothCaret() const;
+	void setTypingSmoothCaret(bool value);
+
+	[[nodiscard]] int typingSpeed() const;
+	void setTypingSpeed(int value);
+
+	[[nodiscard]] int typingIntensity() const;
+	void setTypingIntensity(int value);
+
+	[[nodiscard]] int typingEffectSize() const;
+	void setTypingEffectSize(int value);
+
+	[[nodiscard]] QString sideRailItems() const;
+	void setSideRailItems(const QString &items);
+
+	[[nodiscard]] int sideRailNavPos() const;
+	void setSideRailNavPos(int pos);
+
+	[[nodiscard]] bool sideRailShowMenu() const;
+	void setSideRailShowMenu(bool value);
+
+	[[nodiscard]] bool sideRailShowEdit() const;
+	void setSideRailShowEdit(bool value);
+
+	[[nodiscard]] bool sideRailCompact() const;
+	void setSideRailCompact(bool value);
+
+	[[nodiscard]] bool liteHideWallet() const;
+	void setLiteHideWallet(bool value);
+
+	[[nodiscard]] bool liteHideStars() const;
+	void setLiteHideStars(bool value);
+
+	[[nodiscard]] bool liteHideGifts() const;
+	void setLiteHideGifts(bool value);
+
+	[[nodiscard]] bool liteHidePremium() const;
+	void setLiteHidePremium(bool value);
+
+	[[nodiscard]] bool liteHideBusiness() const;
+	void setLiteHideBusiness(bool value);
+
+	[[nodiscard]] bool liteHideCalls() const;
+	void setLiteHideCalls(bool value);
+
+	[[nodiscard]] bool liteHideContacts() const;
+	void setLiteHideContacts(bool value);
+
+	[[nodiscard]] bool liteHideCreate() const;
+	void setLiteHideCreate(bool value);
+
+	[[nodiscard]] bool liteHideEmojiBtn() const;
+	void setLiteHideEmojiBtn(bool value);
+
+	[[nodiscard]] bool liteHideAttachBtn() const;
+	void setLiteHideAttachBtn(bool value);
+
+	[[nodiscard]] bool pdfViewerEnabled() const;
+	void setPdfViewerEnabled(bool value);
+
 	[[nodiscard]] bool ghostMode() const;
 	void setGhostMode(bool value);
 
@@ -166,6 +247,9 @@ public:
 	[[nodiscard]] rpl::producer<> backgroundChanged() const;
 	[[nodiscard]] rpl::producer<> glassChanged() const;
 	[[nodiscard]] rpl::producer<> optimizationChanged() const;
+	[[nodiscard]] rpl::producer<> typingAnimChanged() const;
+	[[nodiscard]] rpl::producer<> sideRailChanged() const;
+	[[nodiscard]] rpl::producer<> liteGramChanged() const;
 
 private:
 	Settings();
@@ -198,6 +282,38 @@ private:
 	int _ramLimitMb = 512;
 	bool _ramLimiterHard = false;
 	bool _trimMemoryOnMinimize = true;
+
+	bool _trueClearEnabled = false;
+	int _trueClearOpacity = 88;
+	int _bgLiveId = 1;
+
+	bool _typingAnimEnabled = true;
+	bool _typingEraseEnabled = true;
+	int _typingStyle = 3;
+	int _typingColorMode = 0;
+	bool _typingSmoothCaret = true;
+	int _typingSpeed = 100;
+	int _typingIntensity = 100;
+	int _typingEffectSize = 100;
+
+	QString _sideRailItems = u"saved,archive,ghost,avntg,settings"_q;
+	int _sideRailNavPos = 0;
+	bool _sideRailShowMenu = true;
+	bool _sideRailShowEdit = true;
+	bool _sideRailCompact = false;
+
+	bool _liteHideWallet = false;
+	bool _liteHideStars = false;
+	bool _liteHideGifts = false;
+	bool _liteHidePremium = false;
+	bool _liteHideBusiness = false;
+	bool _liteHideCalls = false;
+	bool _liteHideContacts = false;
+	bool _liteHideCreate = false;
+	bool _liteHideEmojiBtn = false;
+	bool _liteHideAttachBtn = false;
+
+	bool _pdfViewerEnabled = true;
 
 	bool _ghostMode = false;
 	bool _ghostHideOnline = true;
@@ -233,6 +349,9 @@ private:
 	rpl::event_stream<> _backgroundChanged;
 	rpl::event_stream<> _glassChanged;
 	rpl::event_stream<> _optimizationChanged;
+	rpl::event_stream<> _typingAnimChanged;
+	rpl::event_stream<> _sideRailChanged;
+	rpl::event_stream<> _liteGramChanged;
 
 };
 

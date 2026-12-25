@@ -160,11 +160,17 @@ void Settings::load() {
 	if (ui.contains(u"videoAutoPlay"_q)) {
 		_videoAutoPlay = ui.value(u"videoAutoPlay"_q).toBool(false);
 	}
+	if (ui.contains(u"pdfViewerEnabled"_q)) {
+		_pdfViewerEnabled = ui.value(u"pdfViewerEnabled"_q).toBool(true);
+	}
 
 	const auto bg = root.value(u"background"_q).toObject();
 	if (!bg.isEmpty()) {
 		const auto mode = bg.value(u"mode"_q).toString(_bgMode);
-		if (mode == u"static"_q || mode == u"animated"_q || mode == u"theme"_q) {
+		if (mode == u"static"_q
+			|| mode == u"animated"_q
+			|| mode == u"live"_q
+			|| mode == u"theme"_q) {
 			_bgMode = mode;
 		}
 		const auto staticId = bg.value(u"staticId"_q).toString();
@@ -179,6 +185,8 @@ void Settings::load() {
 			bg.value(u"animScale"_q).toInt(kDefaultBgAnimScale),
 			kMinBgAnimScale,
 			kMaxBgAnimScale);
+		_bgLiveId = ClampLiveWallpaperId(
+			bg.value(u"liveId"_q).toInt(_bgLiveId));
 	}
 
 	const auto glass = root.value(u"glass"_q).toObject();
@@ -191,6 +199,50 @@ void Settings::load() {
 		_glassBubbleOpacity = ClampGlassBubbleOpacity(
 			glass.value(u"bubbleOpacity"_q).toInt(_glassBubbleOpacity));
 		_glassBorderEnabled = glass.value(u"borderEnabled"_q).toBool(_glassBorderEnabled);
+		_trueClearEnabled = glass.value(u"trueClearEnabled"_q).toBool(_trueClearEnabled);
+		_trueClearOpacity = ClampTrueClearOpacity(
+			glass.value(u"trueClearOpacity"_q).toInt(_trueClearOpacity));
+	}
+
+	const auto typing = root.value(u"typingAnim"_q).toObject();
+	if (!typing.isEmpty()) {
+		_typingAnimEnabled = typing.value(u"enabled"_q).toBool(_typingAnimEnabled);
+		_typingEraseEnabled = typing.value(u"eraseEnabled"_q).toBool(_typingEraseEnabled);
+		_typingStyle = ClampTypingStyle(typing.value(u"style"_q).toInt(_typingStyle));
+		_typingColorMode = ClampTypingColorMode(
+			typing.value(u"colorMode"_q).toInt(_typingColorMode));
+		_typingSmoothCaret = typing.value(u"smoothCaret"_q).toBool(_typingSmoothCaret);
+		_typingSpeed = ClampTypingSpeed(typing.value(u"speed"_q).toInt(_typingSpeed));
+		_typingIntensity = ClampTypingIntensity(
+			typing.value(u"intensity"_q).toInt(_typingIntensity));
+		_typingEffectSize = ClampTypingEffectSize(
+			typing.value(u"effectSize"_q).toInt(_typingEffectSize));
+	}
+
+	const auto rail = root.value(u"sideRail"_q).toObject();
+	if (!rail.isEmpty()) {
+		if (rail.contains(u"items"_q)) {
+			_sideRailItems = rail.value(u"items"_q).toString(_sideRailItems);
+		}
+		_sideRailNavPos = ClampSideRailNavPos(
+			rail.value(u"navPos"_q).toInt(_sideRailNavPos));
+		_sideRailShowMenu = rail.value(u"showMenu"_q).toBool(_sideRailShowMenu);
+		_sideRailShowEdit = rail.value(u"showEdit"_q).toBool(_sideRailShowEdit);
+		_sideRailCompact = rail.value(u"compact"_q).toBool(_sideRailCompact);
+	}
+
+	const auto lite = root.value(u"liteGram"_q).toObject();
+	if (!lite.isEmpty()) {
+		_liteHideWallet = lite.value(u"hideWallet"_q).toBool(_liteHideWallet);
+		_liteHideStars = lite.value(u"hideStars"_q).toBool(_liteHideStars);
+		_liteHideGifts = lite.value(u"hideGifts"_q).toBool(_liteHideGifts);
+		_liteHidePremium = lite.value(u"hidePremium"_q).toBool(_liteHidePremium);
+		_liteHideBusiness = lite.value(u"hideBusiness"_q).toBool(_liteHideBusiness);
+		_liteHideCalls = lite.value(u"hideCalls"_q).toBool(_liteHideCalls);
+		_liteHideContacts = lite.value(u"hideContacts"_q).toBool(_liteHideContacts);
+		_liteHideCreate = lite.value(u"hideCreate"_q).toBool(_liteHideCreate);
+		_liteHideEmojiBtn = lite.value(u"hideEmojiBtn"_q).toBool(_liteHideEmojiBtn);
+		_liteHideAttachBtn = lite.value(u"hideAttachBtn"_q).toBool(_liteHideAttachBtn);
 	}
 
 	const auto opt = root.value(u"optimization"_q).toObject();
@@ -277,6 +329,7 @@ void Settings::save() const {
 	ui.insert(u"hideStories"_q, _hideStories);
 	ui.insert(u"localSearchFirst"_q, _localSearchFirst);
 	ui.insert(u"videoAutoPlay"_q, _videoAutoPlay);
+	ui.insert(u"pdfViewerEnabled"_q, _pdfViewerEnabled);
 	root.insert(u"ui"_q, ui);
 
 	auto bg = QJsonObject();
@@ -284,6 +337,7 @@ void Settings::save() const {
 	bg.insert(u"staticId"_q, _bgStaticId);
 	bg.insert(u"animatedId"_q, _bgAnimatedId);
 	bg.insert(u"animScale"_q, _bgAnimScale);
+	bg.insert(u"liveId"_q, _bgLiveId);
 	root.insert(u"background"_q, bg);
 
 	auto glass = QJsonObject();
@@ -292,7 +346,41 @@ void Settings::save() const {
 	glass.insert(u"panelOpacity"_q, _glassPanelOpacity);
 	glass.insert(u"bubbleOpacity"_q, _glassBubbleOpacity);
 	glass.insert(u"borderEnabled"_q, _glassBorderEnabled);
+	glass.insert(u"trueClearEnabled"_q, _trueClearEnabled);
+	glass.insert(u"trueClearOpacity"_q, _trueClearOpacity);
 	root.insert(u"glass"_q, glass);
+
+	auto typing = QJsonObject();
+	typing.insert(u"enabled"_q, _typingAnimEnabled);
+	typing.insert(u"eraseEnabled"_q, _typingEraseEnabled);
+	typing.insert(u"style"_q, _typingStyle);
+	typing.insert(u"colorMode"_q, _typingColorMode);
+	typing.insert(u"smoothCaret"_q, _typingSmoothCaret);
+	typing.insert(u"speed"_q, _typingSpeed);
+	typing.insert(u"intensity"_q, _typingIntensity);
+	typing.insert(u"effectSize"_q, _typingEffectSize);
+	root.insert(u"typingAnim"_q, typing);
+
+	auto rail = QJsonObject();
+	rail.insert(u"items"_q, _sideRailItems);
+	rail.insert(u"navPos"_q, _sideRailNavPos);
+	rail.insert(u"showMenu"_q, _sideRailShowMenu);
+	rail.insert(u"showEdit"_q, _sideRailShowEdit);
+	rail.insert(u"compact"_q, _sideRailCompact);
+	root.insert(u"sideRail"_q, rail);
+
+	auto lite = QJsonObject();
+	lite.insert(u"hideWallet"_q, _liteHideWallet);
+	lite.insert(u"hideStars"_q, _liteHideStars);
+	lite.insert(u"hideGifts"_q, _liteHideGifts);
+	lite.insert(u"hidePremium"_q, _liteHidePremium);
+	lite.insert(u"hideBusiness"_q, _liteHideBusiness);
+	lite.insert(u"hideCalls"_q, _liteHideCalls);
+	lite.insert(u"hideContacts"_q, _liteHideContacts);
+	lite.insert(u"hideCreate"_q, _liteHideCreate);
+	lite.insert(u"hideEmojiBtn"_q, _liteHideEmojiBtn);
+	lite.insert(u"hideAttachBtn"_q, _liteHideAttachBtn);
+	root.insert(u"liteGram"_q, lite);
 
 	auto opt = QJsonObject();
 	opt.insert(u"ramLimiterEnabled"_q, _ramLimiterEnabled);
@@ -410,7 +498,10 @@ QString Settings::bgMode() const {
 }
 
 void Settings::setBgMode(const QString &mode) {
-	if (mode != u"static"_q && mode != u"animated"_q && mode != u"theme"_q) {
+	if (mode != u"static"_q
+		&& mode != u"animated"_q
+		&& mode != u"live"_q
+		&& mode != u"theme"_q) {
 		return;
 	}
 	if (_bgMode == mode) {
@@ -592,6 +683,256 @@ void Settings::setTrimMemoryOnMinimize(bool value) {
 	_trimMemoryOnMinimize = value;
 	save();
 	_optimizationChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::trueClearEnabled() const { return _trueClearEnabled; }
+void Settings::setTrueClearEnabled(bool value) {
+	if (_trueClearEnabled == value) return;
+	_trueClearEnabled = value;
+	save();
+	_glassChanged.fire({});
+	_changes.fire({});
+}
+
+int Settings::trueClearOpacity() const { return _trueClearOpacity; }
+void Settings::setTrueClearOpacity(int value) {
+	const auto clamped = ClampTrueClearOpacity(value);
+	if (_trueClearOpacity == clamped) return;
+	_trueClearOpacity = clamped;
+	save();
+	_glassChanged.fire({});
+	_changes.fire({});
+}
+
+int Settings::bgLiveId() const { return _bgLiveId; }
+void Settings::setBgLiveId(int id) {
+	const auto clamped = ClampLiveWallpaperId(id);
+	if (_bgLiveId == clamped) return;
+	_bgLiveId = clamped;
+	save();
+	_backgroundChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::typingAnimEnabled() const { return _typingAnimEnabled; }
+void Settings::setTypingAnimEnabled(bool value) {
+	if (_typingAnimEnabled == value) return;
+	_typingAnimEnabled = value;
+	save();
+	_typingAnimChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::typingEraseEnabled() const { return _typingEraseEnabled; }
+void Settings::setTypingEraseEnabled(bool value) {
+	if (_typingEraseEnabled == value) return;
+	_typingEraseEnabled = value;
+	save();
+	_typingAnimChanged.fire({});
+	_changes.fire({});
+}
+
+int Settings::typingStyle() const { return _typingStyle; }
+void Settings::setTypingStyle(int value) {
+	const auto clamped = ClampTypingStyle(value);
+	if (_typingStyle == clamped) return;
+	_typingStyle = clamped;
+	save();
+	_typingAnimChanged.fire({});
+	_changes.fire({});
+}
+
+int Settings::typingColorMode() const { return _typingColorMode; }
+void Settings::setTypingColorMode(int value) {
+	const auto clamped = ClampTypingColorMode(value);
+	if (_typingColorMode == clamped) return;
+	_typingColorMode = clamped;
+	save();
+	_typingAnimChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::typingSmoothCaret() const { return _typingSmoothCaret; }
+void Settings::setTypingSmoothCaret(bool value) {
+	if (_typingSmoothCaret == value) return;
+	_typingSmoothCaret = value;
+	save();
+	_typingAnimChanged.fire({});
+	_changes.fire({});
+}
+
+int Settings::typingSpeed() const { return _typingSpeed; }
+void Settings::setTypingSpeed(int value) {
+	const auto clamped = ClampTypingSpeed(value);
+	if (_typingSpeed == clamped) return;
+	_typingSpeed = clamped;
+	save();
+	_typingAnimChanged.fire({});
+	_changes.fire({});
+}
+
+int Settings::typingIntensity() const { return _typingIntensity; }
+void Settings::setTypingIntensity(int value) {
+	const auto clamped = ClampTypingIntensity(value);
+	if (_typingIntensity == clamped) return;
+	_typingIntensity = clamped;
+	save();
+	_typingAnimChanged.fire({});
+	_changes.fire({});
+}
+
+int Settings::typingEffectSize() const { return _typingEffectSize; }
+void Settings::setTypingEffectSize(int value) {
+	const auto clamped = ClampTypingEffectSize(value);
+	if (_typingEffectSize == clamped) return;
+	_typingEffectSize = clamped;
+	save();
+	_typingAnimChanged.fire({});
+	_changes.fire({});
+}
+
+QString Settings::sideRailItems() const { return _sideRailItems; }
+void Settings::setSideRailItems(const QString &items) {
+	if (_sideRailItems == items) return;
+	_sideRailItems = items;
+	save();
+	_sideRailChanged.fire({});
+	_changes.fire({});
+}
+
+int Settings::sideRailNavPos() const { return _sideRailNavPos; }
+void Settings::setSideRailNavPos(int pos) {
+	const auto clamped = ClampSideRailNavPos(pos);
+	if (_sideRailNavPos == clamped) return;
+	_sideRailNavPos = clamped;
+	save();
+	_sideRailChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::sideRailShowMenu() const { return _sideRailShowMenu; }
+void Settings::setSideRailShowMenu(bool value) {
+	if (_sideRailShowMenu == value) return;
+	_sideRailShowMenu = value;
+	save();
+	_sideRailChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::sideRailShowEdit() const { return _sideRailShowEdit; }
+void Settings::setSideRailShowEdit(bool value) {
+	if (_sideRailShowEdit == value) return;
+	_sideRailShowEdit = value;
+	save();
+	_sideRailChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::sideRailCompact() const { return _sideRailCompact; }
+void Settings::setSideRailCompact(bool value) {
+	if (_sideRailCompact == value) return;
+	_sideRailCompact = value;
+	save();
+	_sideRailChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::liteHideWallet() const { return _liteHideWallet; }
+void Settings::setLiteHideWallet(bool value) {
+	if (_liteHideWallet == value) return;
+	_liteHideWallet = value;
+	save();
+	_liteGramChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::liteHideStars() const { return _liteHideStars; }
+void Settings::setLiteHideStars(bool value) {
+	if (_liteHideStars == value) return;
+	_liteHideStars = value;
+	save();
+	_liteGramChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::liteHideGifts() const { return _liteHideGifts; }
+void Settings::setLiteHideGifts(bool value) {
+	if (_liteHideGifts == value) return;
+	_liteHideGifts = value;
+	save();
+	_liteGramChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::liteHidePremium() const { return _liteHidePremium; }
+void Settings::setLiteHidePremium(bool value) {
+	if (_liteHidePremium == value) return;
+	_liteHidePremium = value;
+	save();
+	_liteGramChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::liteHideBusiness() const { return _liteHideBusiness; }
+void Settings::setLiteHideBusiness(bool value) {
+	if (_liteHideBusiness == value) return;
+	_liteHideBusiness = value;
+	save();
+	_liteGramChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::liteHideCalls() const { return _liteHideCalls; }
+void Settings::setLiteHideCalls(bool value) {
+	if (_liteHideCalls == value) return;
+	_liteHideCalls = value;
+	save();
+	_liteGramChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::liteHideContacts() const { return _liteHideContacts; }
+void Settings::setLiteHideContacts(bool value) {
+	if (_liteHideContacts == value) return;
+	_liteHideContacts = value;
+	save();
+	_liteGramChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::liteHideCreate() const { return _liteHideCreate; }
+void Settings::setLiteHideCreate(bool value) {
+	if (_liteHideCreate == value) return;
+	_liteHideCreate = value;
+	save();
+	_liteGramChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::liteHideEmojiBtn() const { return _liteHideEmojiBtn; }
+void Settings::setLiteHideEmojiBtn(bool value) {
+	if (_liteHideEmojiBtn == value) return;
+	_liteHideEmojiBtn = value;
+	save();
+	_liteGramChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::liteHideAttachBtn() const { return _liteHideAttachBtn; }
+void Settings::setLiteHideAttachBtn(bool value) {
+	if (_liteHideAttachBtn == value) return;
+	_liteHideAttachBtn = value;
+	save();
+	_liteGramChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::pdfViewerEnabled() const { return _pdfViewerEnabled; }
+void Settings::setPdfViewerEnabled(bool value) {
+	if (_pdfViewerEnabled == value) return;
+	_pdfViewerEnabled = value;
+	save();
 	_changes.fire({});
 }
 
@@ -1050,6 +1391,38 @@ void Settings::resetToDefaults() {
 	_ramLimiterHard = false;
 	_trimMemoryOnMinimize = true;
 
+	_trueClearEnabled = false;
+	_trueClearOpacity = 88;
+	_bgLiveId = 1;
+
+	_typingAnimEnabled = true;
+	_typingEraseEnabled = true;
+	_typingStyle = 3;
+	_typingColorMode = 0;
+	_typingSmoothCaret = true;
+	_typingSpeed = 100;
+	_typingIntensity = 100;
+	_typingEffectSize = 100;
+
+	_sideRailItems = u"saved,archive,ghost,avntg,settings"_q;
+	_sideRailNavPos = 0;
+	_sideRailShowMenu = true;
+	_sideRailShowEdit = true;
+	_sideRailCompact = false;
+
+	_liteHideWallet = false;
+	_liteHideStars = false;
+	_liteHideGifts = false;
+	_liteHidePremium = false;
+	_liteHideBusiness = false;
+	_liteHideCalls = false;
+	_liteHideContacts = false;
+	_liteHideCreate = false;
+	_liteHideEmojiBtn = false;
+	_liteHideAttachBtn = false;
+
+	_pdfViewerEnabled = true;
+
 	_ghostMode = false;
 	_ghostHideOnline = true;
 	_ghostHideRead = true;
@@ -1087,6 +1460,9 @@ void Settings::notifyAll() {
 	_backgroundChanged.fire({});
 	_glassChanged.fire({});
 	_optimizationChanged.fire({});
+	_typingAnimChanged.fire({});
+	_sideRailChanged.fire({});
+	_liteGramChanged.fire({});
 	_changes.fire({});
 }
 
@@ -1124,6 +1500,18 @@ rpl::producer<> Settings::glassChanged() const {
 
 rpl::producer<> Settings::optimizationChanged() const {
 	return _optimizationChanged.events();
+}
+
+rpl::producer<> Settings::typingAnimChanged() const {
+	return _typingAnimChanged.events();
+}
+
+rpl::producer<> Settings::sideRailChanged() const {
+	return _sideRailChanged.events();
+}
+
+rpl::producer<> Settings::liteGramChanged() const {
+	return _liteGramChanged.events();
 }
 
 } // namespace AvnTg

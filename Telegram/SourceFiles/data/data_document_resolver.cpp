@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_document_resolver.h"
 
+#include "avntg/avntg_pdf_viewer.h"
+#include "avntg/avntg_settings.h"
 #include "base/platform/base_platform_info.h"
 #include "boxes/abstract_box.h" // Ui::show().
 #include "chat_helpers/ttl_media_layer_widget.h"
@@ -313,6 +315,16 @@ void ResolveDocument(
 					clickHandlerContext.show = controller->uiShow();
 				}
 				context = QVariant::fromValue(clickHandlerContext);
+			}
+			if (controller
+				&& AvnTg::Settings::instance().pdfViewerEnabled()
+				&& AvnTg::PdfViewer::Supported()
+				&& QFileInfo(path).suffix().compare(u"pdf"_q, Qt::CaseInsensitive) == 0) {
+				AvnTg::PdfViewer::Show(controller, path, QFileInfo(path).fileName());
+				if (opened) {
+					opened();
+				}
+				return;
 			}
 			if (!Core::App().iv().showMarkdown(path, context)) {
 				LaunchWithWarning(path, item, std::move(opened));

@@ -120,4 +120,13 @@ enum class RamPressureZone {
 	uint64_t workingSetMb,
 	int limitMb);
 
+[[nodiscard]] int ClampTrueClearOpacity(int value);
+[[nodiscard]] int ClampLiveWallpaperId(int value);
+[[nodiscard]] int ClampTypingStyle(int value);
+[[nodiscard]] int ClampTypingColorMode(int value);
+[[nodiscard]] int ClampTypingSpeed(int value);
+[[nodiscard]] int ClampTypingIntensity(int value);
+[[nodiscard]] int ClampTypingEffectSize(int value);
+[[nodiscard]] int ClampSideRailNavPos(int value);
+
 } // namespace AvnTg

@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history.h"
 #include "apiwrap.h"
 #include "avntg/avntg_glass.h"
+#include "avntg/avntg_live_wallpapers.h"
 #include "avntg/avntg_memory.h"
 #include "avntg/avntg_settings.h"
 #include "api/api_feed_events.h"
@@ -267,6 +268,7 @@ void Application::closeAdditionalWindows() {
 }
 
 Application::~Application() {
+	AvnTg::LiveWallpapers::Stop();
 	AvnTg::Memory::Stop();
 	if (_savedWindows) {
 		_savedWindows->writeNow();

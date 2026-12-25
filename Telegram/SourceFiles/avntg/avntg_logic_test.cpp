@@ -148,6 +148,20 @@ int main() {
 	Expect(EvaluateRamPressure(487, 512) == RamPressureZone::Hard, "ram pressure hard above 95%");
 	Expect(EvaluateRamPressure(100, 100) == RamPressureZone::Normal, "ram pressure uses clamped min 256 MB limit");
 
+	// 10. True Clear, live wallpapers, typing anim, side rail clamping
+	Expect(ClampTrueClearOpacity(10) == 35, "true clear lower clamp");
+	Expect(ClampTrueClearOpacity(88) == 88, "true clear preserves valid value");
+	Expect(ClampTrueClearOpacity(120) == 100, "true clear upper clamp");
+	Expect(ClampLiveWallpaperId(0) == 1, "live wallpaper lower clamp");
+	Expect(ClampLiveWallpaperId(21) == 21, "live wallpaper preserves max");
+	Expect(ClampLiveWallpaperId(99) == 21, "live wallpaper upper clamp");
+	Expect(ClampTypingStyle(-1) == 0 && ClampTypingStyle(9) == 5, "typing style clamp");
+	Expect(ClampTypingColorMode(-1) == 0 && ClampTypingColorMode(9) == 4, "typing color clamp");
+	Expect(ClampTypingSpeed(10) == 50 && ClampTypingSpeed(300) == 200, "typing speed clamp");
+	Expect(ClampTypingIntensity(10) == 30 && ClampTypingIntensity(300) == 150, "typing intensity clamp");
+	Expect(ClampTypingEffectSize(10) == 60 && ClampTypingEffectSize(300) == 160, "typing size clamp");
+	Expect(ClampSideRailNavPos(-1) == 0 && ClampSideRailNavPos(5) == 2, "side rail nav pos clamp");
+
 	std::cout << "AvnTg logic tests: " << gPassed << " passed, " << gFailed << " failed.\n";
 	return gFailed == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

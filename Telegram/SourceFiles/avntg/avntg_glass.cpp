@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "avntg/avntg_glass.h"
 
+#include "avntg/avntg_logic.h"
 #include "avntg/avntg_settings.h"
 #include "avntg/avntg_wallpapers.h"
 #include "rpl/lifetime.h"
@@ -16,6 +17,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/image/image_prepare.h"
 #include "ui/painter.h"
 
+#include <QtCore/QEvent>
+#include <QtCore/QObject>
 #include <QtGui/QImage>
 #include <QtGui/QLinearGradient>
 #include <QtGui/QPainter>
@@ -51,6 +54,30 @@ rpl::lifetime &GlassLifetime() {
 	static rpl::lifetime lifetime;
 	return lifetime;
 }
+
+class TrueClearWindowFilter final : public QObject {
+public:
+	explicit TrueClearWindowFilter(QObject *parent = nullptr)
+	: QObject(parent) {
+	}
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override {
+		if (event->type() == QEvent::Show) {
+			if (const auto w = qobject_cast<QWidget*>(watched)) {
+				if (w->isWindow() && w->windowType() == Qt::Window) {
+					const auto &s = Settings::instance();
+					const auto opacity = s.trueClearEnabled()
+						? (ClampTrueClearOpacity(s.trueClearOpacity()) / 100.0)
+						: 1.0;
+					w->setWindowOpacity(opacity);
+				}
+			}
+		}
+		return QObject::eventFilter(watched, event);
+	}
+
+};
 
 [[nodiscard]] QImage MakeFallbackBackdrop(QSize pixelSize) {
 	auto image = QImage(pixelSize, QImage::Format_RGB32);
@@ -217,6 +244,18 @@ bool IsEnabled() {
 	return Settings::instance().glassEnabled();
 }
 
+void ApplyTrueClear() {
+	const auto &s = Settings::instance();
+	const auto opacity = s.trueClearEnabled()
+		? (ClampTrueClearOpacity(s.trueClearOpacity()) / 100.0)
+		: 1.0;
+	for (const auto top : QApplication::topLevelWidgets()) {
+		if (top && top->isWindow() && top->windowType() == Qt::Window) {
+			top->setWindowOpacity(opacity);
+		}
+	}
+}
+
 void Init() {
 	static auto initialized = false;
 	if (initialized) {
@@ -225,9 +264,15 @@ void Init() {
 	initialized = true;
 	Ui::SetBubbleGlassPainter(&PaintBubble);
 
+	if (const auto app = QApplication::instance()) {
+		app->installEventFilter(new TrueClearWindowFilter(app));
+	}
+	ApplyTrueClear();
+
 	auto &lifetime = GlassLifetime();
 	Settings::instance().glassChanged(
 	) | rpl::on_next([] {
+		ApplyTrueClear();
 		InvalidateCache();
 		RepaintAllWindows();
 	}, lifetime);

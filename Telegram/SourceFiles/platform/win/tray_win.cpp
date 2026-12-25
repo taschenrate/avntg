@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <private/qhighdpiscaling_p.h>
 #include <QSvgRenderer>
 #include <QBuffer>
+#include <QtGui/QLinearGradient>
 
 namespace Platform {
 
@@ -79,9 +80,21 @@ bool DarkTasbarValueValid/* = false*/;
 	static auto ColoredDark = QImage();
 	auto &use = darkMode ? ColoredDark : Colored;
 	if (use.size() != Mask.size()) {
-		const auto color = darkMode ? 255 : 0;
-		const auto alpha = darkMode ? 255 : 228;
-		use = style::colorizeImage(Mask, { color, color, color, alpha });
+		use = QImage(Mask.size(), QImage::Format_ARGB32_Premultiplied);
+		use.fill(Qt::transparent);
+		auto p = QPainter(&use);
+		p.drawImage(0, 0, Mask);
+		p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+		auto grad = QLinearGradient(QPointF(0, 0), QPointF(size, size));
+		if (darkMode) {
+			grad.setColorAt(0.0, QColor(255, 140, 43));
+			grad.setColorAt(0.55, QColor(255, 107, 0));
+			grad.setColorAt(1.0, QColor(212, 75, 0));
+		} else {
+			grad.setColorAt(0.0, QColor(230, 92, 0));
+			grad.setColorAt(1.0, QColor(179, 60, 0));
+		}
+		p.fillRect(QRect(0, 0, size, size), grad);
 	}
 	return use;
 }
@@ -91,8 +104,15 @@ bool DarkTasbarValueValid/* = false*/;
 	auto hq = PainterHighQualityEnabler(p);
 	const auto xm = image.width() / 16.;
 	const auto ym = image.height() / 16.;
-	p.setBrush(color);
 	p.setPen(Qt::NoPen);
+	p.setBrush(QColor(13, 13, 16, 235));
+	p.drawEllipse(QRectF(
+		1.05 * xm,
+		9.85 * ym,
+		5.7 * xm,
+		5.7 * ym));
+	const auto muted = (color->c == st::trayCounterBgMute->c);
+	p.setBrush(muted ? QColor(139, 141, 152) : QColor(255, 45, 45));
 	p.drawEllipse(QRectF( // cx=3.9, cy=12.7, r=2.2
 		1.7 * xm,
 		10.5 * ym,

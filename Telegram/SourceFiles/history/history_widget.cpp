@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "avntg/avntg_glass.h"
 #include "avntg/avntg_logic.h"
 #include "avntg/avntg_settings.h"
+#include "avntg/avntg_typing_anim.h"
 #include "avntg/settings_avntg.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "base/call_delayed.h"
@@ -507,6 +508,12 @@ HistoryWidget::HistoryWidget(
 	) | rpl::on_next([=](Qt::KeyboardModifiers modifiers) {
 		sendWithModifiers(modifiers);
 	}, _field->lifetime());
+	AvnTg::TypingAnim::Attach(_field.get());
+	AvnTg::Settings::instance().liteGramChanged(
+	) | rpl::on_next([=] {
+		updateField();
+		updateControlsGeometry();
+	}, lifetime());
 
 	_avntgAiCard = base::make_unique_q<AvnTg::AiAssistantCard>(this);
 	_avntgAiToggle = base::make_unique_q<Ui::RoundButton>(
@@ -4681,13 +4688,15 @@ void HistoryWidget::updateControlsVisibility() {
 			_botCommandStart->hide();
 		} else if (_kbReplyTo) {
 			_kbScroll->hide();
-			_tabbedSelectorToggle->show();
+			_tabbedSelectorToggle->setVisible(
+				!AvnTg::Settings::instance().liteHideEmojiBtn());
 			_botKeyboardHide->hide();
 			_botKeyboardShow->hide();
 			_botCommandStart->hide();
 		} else {
 			_kbScroll->hide();
-			_tabbedSelectorToggle->show();
+			_tabbedSelectorToggle->setVisible(
+				!AvnTg::Settings::instance().liteHideEmojiBtn());
 			_botKeyboardHide->hide();
 			if (_keyboard->hasMarkup()) {
 				_botKeyboardShow->show();
@@ -4701,7 +4710,8 @@ void HistoryWidget::updateControlsVisibility() {
 			_replaceMedia->show();
 			_attachToggle->hide();
 		} else {
-			_attachToggle->show();
+			_attachToggle->setVisible(
+				!AvnTg::Settings::instance().liteHideAttachBtn());
 		}
 		if (_botMenu) {
 			_botMenu->show();
