@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/boxes/single_choice_box.h"
 #include "ui/layers/generic_box.h"
 #include "ui/layers/show.h"
+#include "ui/rp_widget.h"
 #include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/fields/input_field.h"
@@ -532,6 +533,30 @@ void AddModalInputRow(
 		QMargins(st::boxPadding.left(), 0, st::boxPadding.right(), 2));
 }
 
+not_null<Ui::PasswordInput*> AddModalPasswordRow(
+		not_null<Ui::GenericBox*> box,
+		const QString &label,
+		const QString &placeholder,
+		const QString &value) {
+	box->addRow(
+		object_ptr<Ui::FlatLabel>(box, label, st::boxLabel),
+		QMargins(st::boxPadding.left(), 8, st::boxPadding.right(), 2));
+	const auto &fieldSt = st::defaultInputField;
+	const auto row = box->addRow(
+		object_ptr<Ui::RpWidget>(box),
+		QMargins(st::boxPadding.left(), 0, st::boxPadding.right(), 2));
+	row->resize(row->width(), fieldSt.heightMin);
+	const auto field = Ui::CreateChild<Ui::PasswordInput>(
+		row,
+		fieldSt,
+		rpl::single(placeholder),
+		value);
+	row->sizeValue() | rpl::on_next([=](QSize size) {
+		field->resize(size.width(), field->height());
+	}, row->lifetime());
+	return field;
+}
+
 } // namespace
 
 StateSnapshot CurrentState() {
@@ -743,7 +768,7 @@ void DownloadSingBoxCore(
 	if (*progressCb) {
 		(*progressCb)(u"Поиск последнего релиза sing-box..."_q);
 	}
-	QNetworkRequest req(QUrl(u"https://api.github.com/repos/SagerNet/sing-box/releases/latest"_q));
+	auto req = QNetworkRequest(QUrl(u"https://api.github.com/repos/SagerNet/sing-box/releases/latest"_q));
 	req.setHeader(QNetworkRequest::UserAgentHeader, u"AvnTG/1.0"_q);
 	req.setTransferTimeout(20000);
 	const auto reply = SharedNam()->get(req);
@@ -777,7 +802,7 @@ void DownloadSingBoxCore(
 		if (*progressCb) {
 			(*progressCb)(u"Загрузка sing-box..."_q);
 		}
-		QNetworkRequest zipReq(QUrl(downloadUrl));
+		auto zipReq = QNetworkRequest(QUrl(downloadUrl));
 		zipReq.setAttribute(
 			QNetworkRequest::RedirectPolicyAttribute,
 			QNetworkRequest::NoLessSafeRedirectPolicy);
@@ -923,12 +948,11 @@ void ShowSetupModal(std::shared_ptr<Ui::Show> show) {
 			QString::number(current.port > 0 ? current.port : 443));
 		AddModalInputRow(box, u"Порт"_q, portField);
 
-		const auto uuidField = Ui::CreateChild<Ui::PasswordInput>(
-			box.get(),
-			st::defaultInputField,
-			rpl::single(u"UUID клиента"_q),
+		const auto uuidField = AddModalPasswordRow(
+			box,
+			u"UUID / ключ"_q,
+			u"UUID клиента"_q,
 			QString::fromStdString(current.uuid));
-		AddModalInputRow(box, u"UUID / ключ"_q, uuidField);
 
 		const auto sniField = Ui::CreateChild<Ui::InputField>(
 			box.get(),
@@ -937,12 +961,11 @@ void ShowSetupModal(std::shared_ptr<Ui::Show> show) {
 			QString::fromStdString(current.sni));
 		AddModalInputRow(box, u"SNI (маскировка TLS)"_q, sniField);
 
-		const auto pbkField = Ui::CreateChild<Ui::PasswordInput>(
-			box.get(),
-			st::defaultInputField,
-			rpl::single(u"Reality Public Key"_q),
+		const auto pbkField = AddModalPasswordRow(
+			box,
+			u"Public Key (pbk)"_q,
+			u"Reality Public Key"_q,
 			QString::fromStdString(current.publicKey));
-		AddModalInputRow(box, u"Public Key (pbk)"_q, pbkField);
 
 		const auto sidField = Ui::CreateChild<Ui::InputField>(
 			box.get(),
