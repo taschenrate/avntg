@@ -75,3 +75,7 @@ settings.local.json
 
 # Generated changelog page (built by CI, deployed to GitHub Pages)
 /docs/changelog/
+
+# Mobile Android overlay build artifacts
+mobile/upstream/
+mobile/build/

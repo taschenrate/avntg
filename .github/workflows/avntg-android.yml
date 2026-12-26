@@ -1,0 +1,95 @@
+name: AvnTG Android Release
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - avntg-main
+    paths:
+      - "mobile/**"
+      - ".github/workflows/avntg-android.yml"
+
+jobs:
+  build-android:
+    name: Build AvnTG (Android arm64 APK)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout AvnTG overlay
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Verify mobile overlay & upstream anchors
+        run: python3 mobile/scripts/verify_overlay.py
+
+      - name: Set up Android SDK & NDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: "15859902"
+
+      - name: Install Android SDK components
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "platform-tools" \
+            "ndk;27.2.12479018" \
+            "cmake;3.22.1"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ hashFiles('mobile/upstream.lock.json') }}
+          restore-keys: gradle-android-
+
+      - name: Clone pinned Telegram-Android upstream
+        run: |
+          COMMIT=$(python3 -c "import json; print(json.load(open('mobile/upstream.lock.json'))['commit'])")
+          REPO=$(python3 -c "import json; print(json.load(open('mobile/upstream.lock.json'))['repo'])")
+          git init mobile/upstream
+          cd mobile/upstream
+          git remote add origin "$REPO"
+          git fetch --depth 1 origin "$COMMIT"
+          git checkout --detach "$COMMIT"
+          git submodule update --init --recursive --depth 1
+
+      - name: Apply AvnTG overlay & bundle sing-box arm64
+        run: python3 mobile/scripts/apply_avntg.py --upstream mobile/upstream
+
+      - name: Build standalone arm64 APK
+        working-directory: mobile/upstream
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+          ORG_GRADLE_PROJECT_org_gradle_jvmargs: "-Xmx8g -XX:MaxMetaspaceSize=1g"
+        run: |
+          chmod +x gradlew
+          ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --stacktrace
+
+      - name: Package APK & SHA-256
+        run: |
+          APK=$(find mobile/upstream/TMessagesProj_AppStandalone/build/outputs/apk -name "*.apk" | head -n 1)
+          test -n "$APK"
+          cp "$APK" AvnTG-android-arm64.apk
+          sha256sum AvnTG-android-arm64.apk > SHA256SUMS-android.txt
+          cat SHA256SUMS-android.txt
+          ls -lh AvnTG-android-arm64.apk
+
+      - name: Upload AvnTG-android-arm64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AvnTG-android-arm64
+          path: |
+            AvnTG-android-arm64.apk
+            SHA256SUMS-android.txt
+          retention-days: 30

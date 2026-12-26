@@ -1,0 +1,9 @@
+{
+  "repo": "https://github.com/TelegramMessenger/Telegram-Android.git",
+  "commit": "4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7",
+  "version_name": "13.4.6",
+  "version_code": 7421,
+  "package_id": "com.avntg.messenger",
+  "sing_box_version": "1.14.11",
+  "sing_box_android_arm64_url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.11/sing-box-1.14.11-android-arm64.tar.gz"
+}
