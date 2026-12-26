@@ -108,6 +108,10 @@ QString Settings::secretFilePath() const {
 	return QDir::cleanPath(cWorkingDir() + u"/avntg_secret.bin"_q);
 }
 
+QString Settings::vpsSecretFilePath() const {
+	return QDir::cleanPath(cWorkingDir() + u"/avntg_vps_secret.bin"_q);
+}
+
 void Settings::loadApiKey() {
 	auto file = QFile(secretFilePath());
 	if (!file.open(QIODevice::ReadOnly)) {
@@ -129,10 +133,57 @@ void Settings::saveApiKey() const {
 	}
 }
 
+void Settings::loadVpsProfile() {
+	auto file = QFile(vpsSecretFilePath());
+	if (!file.open(QIODevice::ReadOnly)) {
+		return;
+	}
+	const auto decrypted = UnprotectBytes(file.readAll());
+	const auto doc = QJsonDocument::fromJson(decrypted);
+	if (!doc.isObject()) {
+		return;
+	}
+	const auto o = doc.object();
+	VpsProfile p;
+	p.host = o.value(u"host"_q).toString().toStdString();
+	p.port = uint16_t(std::clamp(o.value(u"port"_q).toInt(443), 1, 65535));
+	p.uuid = o.value(u"uuid"_q).toString().toStdString();
+	p.sni = o.value(u"sni"_q).toString().toStdString();
+	p.publicKey = o.value(u"pbk"_q).toString().toStdString();
+	p.shortId = o.value(u"sid"_q).toString().toStdString();
+	p.fingerprint = o.value(u"fp"_q).toString(u"chrome"_q).toStdString();
+	p.flow = o.value(u"flow"_q).toString(u"xtls-rprx-vision"_q).toStdString();
+	p.remark = o.value(u"remark"_q).toString().toStdString();
+	_vpsProfile = std::move(p);
+}
+
+void Settings::saveVpsProfile() const {
+	const auto path = vpsSecretFilePath();
+	if (!_vpsProfile.isValid()) {
+		QFile::remove(path);
+		return;
+	}
+	QJsonObject o;
+	o.insert(u"host"_q, QString::fromStdString(_vpsProfile.host));
+	o.insert(u"port"_q, int(_vpsProfile.port));
+	o.insert(u"uuid"_q, QString::fromStdString(_vpsProfile.uuid));
+	o.insert(u"sni"_q, QString::fromStdString(_vpsProfile.sni));
+	o.insert(u"pbk"_q, QString::fromStdString(_vpsProfile.publicKey));
+	o.insert(u"sid"_q, QString::fromStdString(_vpsProfile.shortId));
+	o.insert(u"fp"_q, QString::fromStdString(_vpsProfile.fingerprint));
+	o.insert(u"flow"_q, QString::fromStdString(_vpsProfile.flow));
+	o.insert(u"remark"_q, QString::fromStdString(_vpsProfile.remark));
+	auto file = QFile(path);
+	if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+		file.write(ProtectBytes(QJsonDocument(o).toJson(QJsonDocument::Compact)));
+	}
+}
+
 void Settings::load() {
 	_loaded = true;
 	_loadedFromDir = cWorkingDir();
 	loadApiKey();
+	loadVpsProfile();
 
 	auto file = QFile(configFilePath());
 	if (!file.open(QIODevice::ReadOnly)) {
@@ -309,6 +360,16 @@ void Settings::load() {
 			}
 		}
 	}
+
+	const auto vps = root.value(u"vps"_q).toObject();
+	if (!vps.isEmpty()) {
+		_vpsMode = ClampVpsMode(vps.value(u"mode"_q).toInt(_vpsMode));
+		_vpsTimeoutSec = ClampVpsTimeoutSec(
+			vps.value(u"timeoutSec"_q).toInt(_vpsTimeoutSec));
+		_vpsAutoDetectRf = vps.value(u"autoDetectRf"_q).toBool(_vpsAutoDetectRf);
+		_vpsAutoModal = vps.value(u"autoModal"_q).toBool(_vpsAutoModal);
+		_vpsCorePath = vps.value(u"corePath"_q).toString(_vpsCorePath);
+	}
 }
 
 void Settings::save() const {
@@ -420,11 +481,20 @@ void Settings::save() const {
 	ai.insert(u"themes"_q, SerializeThemes(_aiThemes));
 	root.insert(u"ai"_q, ai);
 
+	auto vps = QJsonObject();
+	vps.insert(u"mode"_q, _vpsMode);
+	vps.insert(u"timeoutSec"_q, _vpsTimeoutSec);
+	vps.insert(u"autoDetectRf"_q, _vpsAutoDetectRf);
+	vps.insert(u"autoModal"_q, _vpsAutoModal);
+	vps.insert(u"corePath"_q, _vpsCorePath);
+	root.insert(u"vps"_q, vps);
+
 	auto file = QFile(configFilePath());
 	if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
 		file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
 	}
 	saveApiKey();
+	saveVpsProfile();
 }
 
 bool Settings::showChannelsFolder() const {
@@ -1447,6 +1517,11 @@ void Settings::resetToDefaults() {
 	_aiActiveThemeId = u"punctuation"_q;
 	_aiThemes = DefaultAiThemes();
 
+	_vpsMode = 0;
+	_vpsTimeoutSec = 5;
+	_vpsAutoDetectRf = true;
+	_vpsAutoModal = true;
+
 	save();
 	notifyAll();
 }
@@ -1463,6 +1538,7 @@ void Settings::notifyAll() {
 	_typingAnimChanged.fire({});
 	_sideRailChanged.fire({});
 	_liteGramChanged.fire({});
+	_vpsChanged.fire({});
 	_changes.fire({});
 }
 
@@ -1512,6 +1588,76 @@ rpl::producer<> Settings::sideRailChanged() const {
 
 rpl::producer<> Settings::liteGramChanged() const {
 	return _liteGramChanged.events();
+}
+
+rpl::producer<> Settings::vpsChanged() const {
+	return _vpsChanged.events();
+}
+
+int Settings::vpsMode() const { return _vpsMode; }
+void Settings::setVpsMode(int mode) {
+	const auto clamped = ClampVpsMode(mode);
+	if (_vpsMode == clamped) return;
+	_vpsMode = clamped;
+	save();
+	_vpsChanged.fire({});
+	_changes.fire({});
+}
+
+int Settings::vpsTimeoutSec() const { return _vpsTimeoutSec; }
+void Settings::setVpsTimeoutSec(int seconds) {
+	const auto clamped = ClampVpsTimeoutSec(seconds);
+	if (_vpsTimeoutSec == clamped) return;
+	_vpsTimeoutSec = clamped;
+	save();
+	_vpsChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::vpsAutoDetectRf() const { return _vpsAutoDetectRf; }
+void Settings::setVpsAutoDetectRf(bool value) {
+	if (_vpsAutoDetectRf == value) return;
+	_vpsAutoDetectRf = value;
+	save();
+	_vpsChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::vpsAutoModal() const { return _vpsAutoModal; }
+void Settings::setVpsAutoModal(bool value) {
+	if (_vpsAutoModal == value) return;
+	_vpsAutoModal = value;
+	save();
+	_vpsChanged.fire({});
+	_changes.fire({});
+}
+
+QString Settings::vpsCorePath() const { return _vpsCorePath; }
+void Settings::setVpsCorePath(const QString &path) {
+	const auto clean = path.trimmed();
+	if (_vpsCorePath == clean) return;
+	_vpsCorePath = clean;
+	save();
+	_vpsChanged.fire({});
+	_changes.fire({});
+}
+
+VpsProfile Settings::vpsProfile() const {
+	return _vpsProfile;
+}
+
+void Settings::setVpsProfile(const VpsProfile &profile) {
+	_vpsProfile = profile;
+	saveVpsProfile();
+	_vpsChanged.fire({});
+	_changes.fire({});
+}
+
+void Settings::clearVpsProfile() {
+	_vpsProfile = {};
+	saveVpsProfile();
+	_vpsChanged.fire({});
+	_changes.fire({});
 }
 
 } // namespace AvnTg

@@ -161,6 +161,25 @@ public:
 	[[nodiscard]] bool pdfViewerEnabled() const;
 	void setPdfViewerEnabled(bool value);
 
+	[[nodiscard]] int vpsMode() const;
+	void setVpsMode(int mode);
+
+	[[nodiscard]] int vpsTimeoutSec() const;
+	void setVpsTimeoutSec(int seconds);
+
+	[[nodiscard]] bool vpsAutoDetectRf() const;
+	void setVpsAutoDetectRf(bool value);
+
+	[[nodiscard]] bool vpsAutoModal() const;
+	void setVpsAutoModal(bool value);
+
+	[[nodiscard]] QString vpsCorePath() const;
+	void setVpsCorePath(const QString &path);
+
+	[[nodiscard]] VpsProfile vpsProfile() const;
+	void setVpsProfile(const VpsProfile &profile);
+	void clearVpsProfile();
+
 	[[nodiscard]] bool ghostMode() const;
 	void setGhostMode(bool value);
 
@@ -250,13 +269,17 @@ public:
 	[[nodiscard]] rpl::producer<> typingAnimChanged() const;
 	[[nodiscard]] rpl::producer<> sideRailChanged() const;
 	[[nodiscard]] rpl::producer<> liteGramChanged() const;
+	[[nodiscard]] rpl::producer<> vpsChanged() const;
 
 private:
 	Settings();
 	[[nodiscard]] QString configFilePath() const;
 	[[nodiscard]] QString secretFilePath() const;
+	[[nodiscard]] QString vpsSecretFilePath() const;
 	void loadApiKey();
 	void saveApiKey() const;
+	void loadVpsProfile();
+	void saveVpsProfile() const;
 	void notifyAll();
 
 	bool _loaded = false;
@@ -315,6 +338,13 @@ private:
 
 	bool _pdfViewerEnabled = true;
 
+	int _vpsMode = 0;
+	int _vpsTimeoutSec = 5;
+	bool _vpsAutoDetectRf = true;
+	bool _vpsAutoModal = true;
+	QString _vpsCorePath;
+	VpsProfile _vpsProfile;
+
 	bool _ghostMode = false;
 	bool _ghostHideOnline = true;
 	bool _ghostHideRead = true;
@@ -352,6 +382,7 @@ private:
 	rpl::event_stream<> _typingAnimChanged;
 	rpl::event_stream<> _sideRailChanged;
 	rpl::event_stream<> _liteGramChanged;
+	rpl::event_stream<> _vpsChanged;
 
 };
 

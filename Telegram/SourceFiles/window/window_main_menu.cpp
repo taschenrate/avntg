@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "avntg/avntg_ghost.h"
 #include "avntg/avntg_settings.h"
+#include "avntg/avntg_vps.h"
 #include "avntg/settings_avntg.h"
 #include "base/event_filter.h"
 #include "base/qt_signal_producer.h"
@@ -922,6 +923,16 @@ void MainMenu::setupMenu() {
 		::AvnTg::Ghost::ResetSessionWarnings();
 	}, ghostBtn->lifetime());
 
+	addAction(
+		rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Vps::StateChanges()
+		) | rpl::map([] {
+			return ::AvnTg::Vps::StatusBadgeText();
+		}),
+		{ &st::menuIconNetwork }
+	)->setClickedCallback([=] {
+		::AvnTg::Vps::ShowSetupModal(controller);
+	});
 	addAction(
 		rpl::single(u"Настройки AvnTG"_q),
 		{ &st::menuIconManage }

@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "avntg/avntg_ghost.h"
 #include "avntg/avntg_settings.h"
+#include "avntg/avntg_vps.h"
 #include "avntg/settings_avntg.h"
 #include "boxes/contacts_box.h"
 #include "calls/calls_box_controller.h"
@@ -79,6 +80,7 @@ const std::vector<ItemDef> &AllItems() {
 		{ u"ghost"_q, u"Режим призрака"_q, &st::menuIconStealth },
 		{ u"streamer"_q, u"Режим стримера"_q, &st::menuIconLock },
 		{ u"avntg"_q, u"Настройки AvnTG"_q, &st::menuIconPalette },
+		{ u"vps"_q, u"Сеть и VPS"_q, &st::menuIconNetwork },
 		{ u"settings"_q, u"Настройки"_q, &st::menuIconSettings },
 		{ u"night"_q, u"Ночной режим"_q, &st::menuIconNightMode },
 	};
@@ -133,6 +135,9 @@ bool IsItemActive(const QString &id) {
 	if (id == u"streamer"_q) {
 		return Settings::instance().streamerMode();
 	}
+	if (id == u"vps"_q) {
+		return Vps::IsTunnelActive();
+	}
 	return false;
 }
 
@@ -170,6 +175,8 @@ void TriggerItem(
 			: u"Режим стримера: ВЫКЛ"_q);
 	} else if (id == u"avntg"_q) {
 		controller->showSettings(::Settings::AvnTgId());
+	} else if (id == u"vps"_q) {
+		Vps::ShowSetupModal(controller);
 	} else if (id == u"settings"_q) {
 		controller->showSettings();
 	} else if (id == u"night"_q) {

@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "avntg/avntg_settings.h"
 #include "avntg/avntg_side_rail.h"
 #include "avntg/avntg_typing_anim.h"
+#include "avntg/avntg_vps.h"
 #include "avntg/avntg_wallpapers.h"
 #include "core/application.h"
 #include "core/core_settings.h"
@@ -714,6 +715,113 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 	builder.addSkip();
 	builder.addDividerText(rpl::single(
 		u"Soft-режим мягко сбрасывает лишний кэш на 80% лимита, Hard-режим задаёт жёсткий потолок Windows Working Set. Фото с дисковым кэшем больше не дублируются в ОЗУ, а кэш строк списка чатов ограничен 60 записями."_q));
+
+	builder.addSkip();
+	builder.addDivider();
+	builder.addSkip();
+	builder.addSubsectionTitle({
+		.id = u"avntg/vps"_q,
+		.title = rpl::single(u"Сеть и VPS (Обход блокировок)"_q),
+		.keywords = { u"vps"_q, u"рф"_q, u"прокси"_q, u"vless"_q, u"reality"_q, u"sing-box"_q },
+	});
+	builder.addButton({
+		.id = u"avntg/vps/setup"_q,
+		.title = rpl::single(u"Настроить VPS (VLESS + Reality)"_q),
+		.icon = { &st::menuIconNetwork },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Vps::StateChanges()
+		) | rpl::map([] {
+			return ::AvnTg::Vps::StatusBadgeText();
+		}),
+		.onClick = [=] { ::AvnTg::Vps::ShowSetupModal(controller); },
+	});
+	builder.addButton({
+		.id = u"avntg/vps/mode"_q,
+		.title = rpl::single(u"Режим обхода"_q),
+		.icon = { &st::menuIconManage },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().vpsChanged()
+		) | rpl::map([] {
+			switch (::AvnTg::Settings::instance().vpsMode()) {
+			case 1: return u"Всегда VPS"_q;
+			case 2: return u"Выкл"_q;
+			default: return u"Auto"_q;
+			}
+		}),
+		.onClick = [=] {
+			static const auto kLabels = std::vector<QString>{
+				u"Auto (РФ / таймаут)"_q,
+				u"Всегда через VPS"_q,
+				u"Выкл (прямое подключение)"_q,
+			};
+			controller->show(Box(SingleChoiceBox, SingleChoiceBoxArgs{
+				.title = rpl::single(u"Режим работы VPS"_q),
+				.options = kLabels,
+				.initialSelection = ::AvnTg::Settings::instance().vpsMode(),
+				.callback = [=](int selected) {
+					::AvnTg::Settings::instance().setVpsMode(selected);
+				},
+			}));
+		},
+	});
+	builder.addButton({
+		.id = u"avntg/vps/timeout"_q,
+		.title = rpl::single(u"Таймаут срабатывания Auto"_q),
+		.icon = { &st::menuIconInfo },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().vpsChanged()
+		) | rpl::map([] {
+			return u"%1 сек"_q.arg(::AvnTg::Settings::instance().vpsTimeoutSec());
+		}),
+		.onClick = [=] {
+			static const auto kValues = std::array<int, 4>{ 3, 5, 10, 15 };
+			static const auto kLabels = std::vector<QString>{
+				u"3 сек"_q,
+				u"5 сек (по умолчанию)"_q,
+				u"10 сек"_q,
+				u"15 сек"_q,
+			};
+			const auto cur = ::AvnTg::Settings::instance().vpsTimeoutSec();
+			auto idx = 1;
+			for (size_t i = 0; i < kValues.size(); ++i) {
+				if (kValues[i] == cur) {
+					idx = int(i);
+					break;
+				}
+			}
+			controller->show(Box(SingleChoiceBox, SingleChoiceBoxArgs{
+				.title = rpl::single(u"Таймаут ожидания Telegram"_q),
+				.options = kLabels,
+				.initialSelection = idx,
+				.callback = [=](int selected) {
+					if (selected >= 0 && selected < int(kValues.size())) {
+						::AvnTg::Settings::instance().setVpsTimeoutSec(kValues[selected]);
+					}
+				},
+			}));
+		},
+	});
+	AddToggle(
+		builder,
+		u"avntg/vps/geo"_q,
+		u"Автоопределение РФ по IP при запуске"_q,
+		&st::menuIconStealth,
+		{ u"рф"_q, u"geo"_q, u"ip"_q },
+		ReactiveFlag([](const auto &s) { return s.vpsAutoDetectRf(); }),
+		[] { return ::AvnTg::Settings::instance().vpsAutoDetectRf(); },
+		[](bool value) { ::AvnTg::Settings::instance().setVpsAutoDetectRf(value); });
+	AddToggle(
+		builder,
+		u"avntg/vps/automodal"_q,
+		u"Авто-окно настройки при сбое связи"_q,
+		&st::menuIconLock,
+		{ u"окно"_q, u"авто"_q, u"сбой"_q },
+		ReactiveFlag([](const auto &s) { return s.vpsAutoModal(); }),
+		[] { return ::AvnTg::Settings::instance().vpsAutoModal(); },
+		[](bool value) { ::AvnTg::Settings::instance().setVpsAutoModal(value); });
+	builder.addSkip();
+	builder.addDividerText(rpl::single(
+		u"Локальный loopback-туннель 127.0.0.1 (VLESS + XTLS-Reality через sing-box / xray) без хранения секретов в бинарнике и логах. Профиль шифруется Windows DPAPI."_q));
 
 	builder.addSkip();
 	builder.addDivider();

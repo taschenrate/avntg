@@ -125,6 +125,7 @@ public:
 	: RpWidget(parent)
 	, _field(field)
 	, _edit(field->rawTextEdit())
+	, _lastPlainText(_edit->toPlainText())
 	, _rng(std::random_device{}()) {
 		setAttribute(Qt::WA_TransparentForMouseEvents);
 		setAttribute(Qt::WA_NoSystemBackground);
@@ -165,15 +166,40 @@ public:
 			&QTextDocument::contentsChange,
 			this,
 			[=](int position, int charsRemoved, int charsAdded) {
-				if (!Enabled()) {
+				if (!Enabled() || !_edit) {
 					return;
 				}
-				if (charsAdded > 0 && charsAdded <= 6) {
-					spawnForInsertion(position, charsAdded);
-				} else if (charsRemoved > 0 && charsRemoved <= 12 && EraseEnabled()) {
-					spawnForErase(position);
+				const auto currentPlain = _edit->toPlainText();
+				if (currentPlain == _lastPlainText) {
+					return;
 				}
-				syncCaretTarget(false);
+				const auto prevLen = int(_lastPlainText.size());
+				const auto curLen = int(currentPlain.size());
+				_lastPlainText = currentPlain;
+				const auto delta = curLen - prevLen;
+				if (delta > 0 && delta <= 6) {
+					QTimer::singleShot(0, this, [=] {
+						if (!Enabled() || !_edit) {
+							return;
+						}
+						spawnForInsertionPostLayout(delta);
+						syncCaretTarget(false);
+					});
+				} else if (delta < 0 && -delta <= 12 && EraseEnabled()) {
+					QTimer::singleShot(0, this, [=] {
+						if (!Enabled() || !_edit) {
+							return;
+						}
+						spawnForErasePostLayout();
+						syncCaretTarget(false);
+					});
+				} else {
+					QTimer::singleShot(0, this, [=] {
+						if (Enabled() && _edit) {
+							syncCaretTarget(false);
+						}
+					});
+				}
 			});
 
 		_field->focusedChanges(
@@ -491,7 +517,24 @@ private:
 		if (!_edit) {
 			return;
 		}
-		const auto cr = _edit->cursorRect();
+		const auto cursor = _edit->textCursor();
+		const auto cr = _edit->cursorRect(cursor);
+		if (cursor.position() > 0
+			&& cr.left() <= 1
+			&& cr.top() == 0
+			&& _hasCaret
+			&& _caretTarget.x() > 16.0) {
+			if (!_caretRetryPending) {
+				_caretRetryPending = true;
+				QTimer::singleShot(0, this, [=] {
+					_caretRetryPending = false;
+					if (Enabled() && _edit) {
+						syncCaretTarget(false);
+					}
+				});
+			}
+			return;
+		}
 		_caretTarget = QPointF(cr.left() + 1.0, cr.top());
 		_caretH = std::max(14.f, float(cr.height()));
 		if (!_hasCaret || snap) {
@@ -561,7 +604,7 @@ private:
 		startTicking();
 	}
 
-	void spawnForInsertion(int pos, int added) {
+	void spawnForInsertionPostLayout(int added) {
 		if (!_edit || !_field) {
 			return;
 		}
@@ -569,15 +612,21 @@ private:
 		if (!doc) {
 			return;
 		}
-		QTextCursor c(doc);
-		const auto safePos = std::clamp(pos, 0, std::max(0, doc->characterCount() - 1));
-		c.setPosition(safePos);
-		const auto r1 = _edit->cursorRect(c);
+		const auto maxPos = std::max(0, doc->characterCount() - 1);
+		const auto liveCursor = _edit->textCursor();
+		const auto endPos = std::clamp(liveCursor.position(), 0, maxPos);
+		const auto startPos = std::clamp(endPos - added, 0, maxPos);
 
-		QTextCursor c2(doc);
-		const auto endPos = std::clamp(pos + added, 0, std::max(0, doc->characterCount() - 1));
-		c2.setPosition(endPos);
-		const auto r2 = _edit->cursorRect(c2);
+		auto r2 = _edit->cursorRect(liveCursor);
+		if (endPos > 0 && r2.left() <= 1 && r2.top() == 0 && _hasCaret && _caretTarget.x() > 16.0) {
+			r2 = QRect(int(_caretTarget.x()), int(_caretTarget.y()), 2, int(_caretH));
+		}
+		QTextCursor cStart(doc);
+		cStart.setPosition(startPos);
+		auto r1 = _edit->cursorRect(cStart);
+		if (startPos > 0 && r1.left() <= 1 && r1.top() == 0) {
+			r1 = r2;
+		}
 
 		const auto sameLine = (std::abs(r1.top() - r2.top()) < 4);
 		const auto left = sameLine ? std::min(r1.left(), r2.left()) : std::max(0, r2.left() - 10);
@@ -587,25 +636,22 @@ private:
 		QString inserted;
 		if (added == 1) {
 			QTextCursor sel(doc);
-			sel.setPosition(safePos);
+			sel.setPosition(startPos);
 			sel.setPosition(endPos, QTextCursor::KeepAnchor);
 			inserted = sel.selectedText().trimmed();
 		}
 		emitEffect(rect, inserted, false);
 	}
 
-	void spawnForErase(int pos) {
+	void spawnForErasePostLayout() {
 		if (!_edit || !_field) {
 			return;
 		}
-		const auto doc = _edit->document();
-		if (!doc) {
-			return;
+		const auto cursor = _edit->textCursor();
+		auto rNow = _edit->cursorRect(cursor);
+		if (cursor.position() > 0 && rNow.left() <= 1 && rNow.top() == 0 && _hasCaret && _caretTarget.x() > 16.0) {
+			rNow = QRect(int(_caretTarget.x()), int(_caretTarget.y()), 2, int(_caretH));
 		}
-		QTextCursor c(doc);
-		const auto safePos = std::clamp(pos, 0, std::max(0, doc->characterCount() - 1));
-		c.setPosition(safePos);
-		const auto rNow = _edit->cursorRect(c);
 
 		QRectF rect;
 		if (_prevCaretRect.isValid()
@@ -682,6 +728,7 @@ private:
 
 	QPointer<Ui::InputField> _field;
 	QPointer<QTextEdit> _edit;
+	QString _lastPlainText;
 	QTimer _timer;
 	QElapsedTimer _elapsed;
 	qint64 _lastNs = 0;
@@ -698,6 +745,7 @@ private:
 	float _hueClock = 0.f;
 	bool _hasCaret = false;
 	bool _focused = false;
+	bool _caretRetryPending = false;
 
 };
 

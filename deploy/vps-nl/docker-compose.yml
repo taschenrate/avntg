@@ -1,0 +1,14 @@
+services:
+  sing-box:
+    image: ghcr.io/sagernet/sing-box:latest
+    container_name: avntg-vps-nl
+    restart: unless-stopped
+    command: ["run", "-c", "/etc/sing-box/config.json"]
+    ports:
+      - "443:443/tcp"
+    volumes:
+      - ./config.json:/etc/sing-box/config.json:ro
+    logging:
+      driver: "none"
+    security_opt:
+      - no-new-privileges:true

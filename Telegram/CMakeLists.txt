@@ -285,6 +285,8 @@ PRIVATE
     avntg/avntg_side_rail.h
     avntg/avntg_typing_anim.cpp
     avntg/avntg_typing_anim.h
+    avntg/avntg_vps.cpp
+    avntg/avntg_vps.h
     avntg/avntg_wallpapers.cpp
     avntg/avntg_wallpapers.h
     avntg/settings_avntg.cpp

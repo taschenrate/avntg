@@ -45,6 +45,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "avntg/avntg_glass.h"
 #include "avntg/avntg_live_wallpapers.h"
 #include "avntg/avntg_memory.h"
+#include "avntg/avntg_vps.h"
 #include "avntg/avntg_settings.h"
 #include "api/api_feed_events.h"
 #include "api/api_news_interests.h"
@@ -268,6 +269,7 @@ void Application::closeAdditionalWindows() {
 }
 
 Application::~Application() {
+	AvnTg::Vps::Stop();
 	AvnTg::LiveWallpapers::Stop();
 	AvnTg::Memory::Stop();
 	if (_savedWindows) {
@@ -361,6 +363,7 @@ void Application::run() {
 	Ui::StartCachedCorners();
 	AvnTg::Glass::Init();
 	AvnTg::Memory::Start();
+	AvnTg::Vps::Start();
 	Ui::Emoji::Init();
 	Ui::PreloadTextSpoilerMask(_lifetime);
 	startShortcuts();
@@ -966,6 +969,7 @@ void Application::proxyRotationSettingsChanged() {
 void Application::checkProxyRotation(
 		not_null<Main::Account*> account,
 		int32 state) {
+	AvnTg::Vps::HandleConnectionStateChanged(account, state);
 	_private->proxyRotation->handleConnectionStateChanged(account, state);
 }
 

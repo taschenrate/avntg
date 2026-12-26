@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -66,6 +67,34 @@ enum class RamPressureZone {
 	Normal,
 	Soft,
 	Hard,
+};
+
+enum class VpsMode {
+	Auto = 0,
+	Manual = 1,
+	Off = 2,
+};
+
+enum class VpsGuardAction {
+	None,
+	StartTunnel,
+	ShowSetupModal,
+	StopTunnel,
+};
+
+struct VpsProfile {
+	std::string host;
+	uint16_t port = 443;
+	std::string uuid;
+	std::string sni;
+	std::string publicKey;
+	std::string shortId;
+	std::string fingerprint = "chrome";
+	std::string flow = "xtls-rprx-vision";
+	std::string remark;
+
+	[[nodiscard]] bool isValid() const;
+
 };
 
 [[nodiscard]] bool IsLocalAutoFilterId(int32_t id);
@@ -128,5 +157,26 @@ enum class RamPressureZone {
 [[nodiscard]] int ClampTypingIntensity(int value);
 [[nodiscard]] int ClampTypingEffectSize(int value);
 [[nodiscard]] int ClampSideRailNavPos(int value);
+
+[[nodiscard]] int ClampVpsMode(int value);
+[[nodiscard]] int ClampVpsTimeoutSec(int value);
+[[nodiscard]] std::optional<VpsProfile> ParseVlessUri(std::string_view uri);
+[[nodiscard]] std::string BuildVlessUri(const VpsProfile &profile);
+[[nodiscard]] std::string MaskVpsSensitive(std::string_view value);
+[[nodiscard]] std::string BuildSingBoxClientConfigJson(
+	const VpsProfile &profile,
+	uint16_t socksPort);
+[[nodiscard]] std::string BuildXrayClientConfigJson(
+	const VpsProfile &profile,
+	uint16_t socksPort);
+[[nodiscard]] std::string ParseCountryCodeFromGeoJson(std::string_view json);
+[[nodiscard]] VpsGuardAction EvaluateVpsGuard(
+	VpsMode mode,
+	bool hasValidProfile,
+	bool tunnelRunning,
+	bool isRussia,
+	bool timedOutConnecting,
+	bool autoModalEnabled,
+	bool dismissedThisSession);
 
 } // namespace AvnTg

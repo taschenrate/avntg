@@ -490,4 +490,399 @@ int ClampSideRailNavPos(int value) {
 	return std::clamp(value, 0, 2);
 }
 
+namespace {
+
+[[nodiscard]] std::string TrimAscii(std::string_view s) {
+	while (!s.empty() && IsAsciiSpace(static_cast<unsigned char>(s.front()))) {
+		s.remove_prefix(1);
+	}
+	while (!s.empty() && IsAsciiSpace(static_cast<unsigned char>(s.back()))) {
+		s.remove_suffix(1);
+	}
+	return std::string(s);
+}
+
+[[nodiscard]] int HexVal(char ch) {
+	if (ch >= '0' && ch <= '9') return ch - '0';
+	if (ch >= 'a' && ch <= 'f') return 10 + (ch - 'a');
+	if (ch >= 'A' && ch <= 'F') return 10 + (ch - 'A');
+	return -1;
+}
+
+[[nodiscard]] std::string PercentDecode(std::string_view s) {
+	std::string out;
+	out.reserve(s.size());
+	for (size_t i = 0; i < s.size(); ++i) {
+		if (s[i] == '%' && i + 2 < s.size()) {
+			const auto h1 = HexVal(s[i + 1]);
+			const auto h2 = HexVal(s[i + 2]);
+			if (h1 >= 0 && h2 >= 0) {
+				out.push_back(static_cast<char>((h1 << 4) | h2));
+				i += 2;
+				continue;
+			}
+		} else if (s[i] == '+') {
+			out.push_back(' ');
+			continue;
+		}
+		out.push_back(s[i]);
+	}
+	return out;
+}
+
+[[nodiscard]] std::string JsonEscape(std::string_view s) {
+	std::string out;
+	out.reserve(s.size() + 8);
+	for (const unsigned char ch : s) {
+		switch (ch) {
+		case '"': out += "\\\""; break;
+		case '\\': out += "\\\\"; break;
+		case '\b': out += "\\b"; break;
+		case '\f': out += "\\f"; break;
+		case '\n': out += "\\n"; break;
+		case '\r': out += "\\r"; break;
+		case '\t': out += "\\t"; break;
+		default:
+			if (ch >= 0x20) {
+				out.push_back(static_cast<char>(ch));
+			}
+			break;
+		}
+	}
+	return out;
+}
+
+[[nodiscard]] std::string ExtractJsonStringValue(
+		std::string_view json,
+		std::string_view key) {
+	const auto needle = std::string("\"") + std::string(key) + "\"";
+	auto pos = json.find(needle);
+	if (pos == std::string_view::npos) {
+		return {};
+	}
+	pos = json.find(':', pos + needle.size());
+	if (pos == std::string_view::npos) {
+		return {};
+	}
+	++pos;
+	while (pos < json.size() && IsAsciiSpace(static_cast<unsigned char>(json[pos]))) {
+		++pos;
+	}
+	if (pos >= json.size() || json[pos] != '"') {
+		return {};
+	}
+	++pos;
+	const auto end = json.find('"', pos);
+	if (end == std::string_view::npos) {
+		return {};
+	}
+	return std::string(json.substr(pos, end - pos));
+}
+
+[[nodiscard]] std::string UpperAscii(std::string_view s) {
+	std::string out(s);
+	for (auto &ch : out) {
+		if (ch >= 'a' && ch <= 'z') {
+			ch = static_cast<char>(ch - 'a' + 'A');
+		}
+	}
+	return out;
+}
+
+} // namespace
+
+bool VpsProfile::isValid() const {
+	return !host.empty()
+		&& port > 0
+		&& !uuid.empty()
+		&& !sni.empty()
+		&& !publicKey.empty();
+}
+
+int ClampVpsMode(int value) {
+	return std::clamp(value, 0, 2);
+}
+
+int ClampVpsTimeoutSec(int value) {
+	return std::clamp(value, 3, 30);
+}
+
+std::optional<VpsProfile> ParseVlessUri(std::string_view rawUri) {
+	const auto trimmed = TrimAscii(rawUri);
+	constexpr std::string_view kScheme = "vless://";
+	if (trimmed.size() <= kScheme.size()
+		|| LowerAscii(std::string_view(trimmed).substr(0, kScheme.size())) != kScheme) {
+		return std::nullopt;
+	}
+	auto body = std::string_view(trimmed).substr(kScheme.size());
+	VpsProfile profile;
+
+	if (const auto hashPos = body.find('#'); hashPos != std::string_view::npos) {
+		profile.remark = PercentDecode(body.substr(hashPos + 1));
+		body = body.substr(0, hashPos);
+	}
+
+	auto query = std::string_view();
+	if (const auto qPos = body.find('?'); qPos != std::string_view::npos) {
+		query = body.substr(qPos + 1);
+		body = body.substr(0, qPos);
+	}
+
+	const auto atPos = body.find('@');
+	if (atPos == std::string_view::npos || atPos == 0) {
+		return std::nullopt;
+	}
+	profile.uuid = PercentDecode(body.substr(0, atPos));
+	auto hostPort = body.substr(atPos + 1);
+	if (const auto slashPos = hostPort.find('/'); slashPos != std::string_view::npos) {
+		hostPort = hostPort.substr(0, slashPos);
+	}
+	if (hostPort.empty()) {
+		return std::nullopt;
+	}
+
+	std::string_view portStr;
+	if (hostPort.front() == '[') {
+		const auto closeBracket = hostPort.find(']');
+		if (closeBracket == std::string_view::npos || closeBracket <= 1) {
+			return std::nullopt;
+		}
+		profile.host = std::string(hostPort.substr(1, closeBracket - 1));
+		if (closeBracket + 1 >= hostPort.size() || hostPort[closeBracket + 1] != ':') {
+			return std::nullopt;
+		}
+		portStr = hostPort.substr(closeBracket + 2);
+	} else {
+		const auto colon = hostPort.rfind(':');
+		if (colon == std::string_view::npos || colon == 0) {
+			return std::nullopt;
+		}
+		profile.host = std::string(hostPort.substr(0, colon));
+		portStr = hostPort.substr(colon + 1);
+	}
+
+	if (portStr.empty()) {
+		return std::nullopt;
+	}
+	uint32_t portVal = 0;
+	for (const char ch : portStr) {
+		if (ch < '0' || ch > '9') {
+			return std::nullopt;
+		}
+		portVal = portVal * 10 + uint32_t(ch - '0');
+		if (portVal > 65535) {
+			return std::nullopt;
+		}
+	}
+	if (portVal == 0) {
+		return std::nullopt;
+	}
+	profile.port = static_cast<uint16_t>(portVal);
+
+	size_t qIdx = 0;
+	while (qIdx < query.size()) {
+		const auto amp = query.find('&', qIdx);
+		const auto pair = (amp == std::string_view::npos)
+			? query.substr(qIdx)
+			: query.substr(qIdx, amp - qIdx);
+		qIdx = (amp == std::string_view::npos) ? query.size() : (amp + 1);
+		const auto eq = pair.find('=');
+		if (eq == std::string_view::npos) {
+			continue;
+		}
+		const auto key = LowerAscii(pair.substr(0, eq));
+		const auto val = PercentDecode(pair.substr(eq + 1));
+		if (key == "sni") {
+			profile.sni = val;
+		} else if (key == "pbk") {
+			profile.publicKey = val;
+		} else if (key == "sid") {
+			profile.shortId = val;
+		} else if (key == "fp" && !val.empty()) {
+			profile.fingerprint = val;
+		} else if (key == "flow") {
+			profile.flow = val;
+		}
+	}
+	if (profile.sni.empty() || profile.publicKey.empty() || profile.uuid.empty()) {
+		return std::nullopt;
+	}
+	return profile;
+}
+
+std::string BuildVlessUri(const VpsProfile &profile) {
+	if (!profile.isValid()) {
+		return {};
+	}
+	const auto hostFormatted = (profile.host.find(':') != std::string::npos)
+		? ("[" + profile.host + "]")
+		: profile.host;
+	std::string out = "vless://" + profile.uuid + "@" + hostFormatted
+		+ ":" + std::to_string(profile.port)
+		+ "?encryption=none&security=reality"
+		+ "&sni=" + profile.sni
+		+ "&pbk=" + profile.publicKey;
+	if (!profile.shortId.empty()) {
+		out += "&sid=" + profile.shortId;
+	}
+	out += "&fp=" + (profile.fingerprint.empty() ? "chrome" : profile.fingerprint);
+	if (!profile.flow.empty()) {
+		out += "&flow=" + profile.flow;
+	}
+	if (!profile.remark.empty()) {
+		out += "#" + profile.remark;
+	}
+	return out;
+}
+
+std::string MaskVpsSensitive(std::string_view value) {
+	if (value.empty()) {
+		return {};
+	}
+	if (value.size() <= 4) {
+		return "****";
+	}
+	return std::string(value.substr(0, 2))
+		+ "***"
+		+ std::string(value.substr(value.size() - 2));
+}
+
+std::string BuildSingBoxClientConfigJson(
+		const VpsProfile &profile,
+		uint16_t socksPort) {
+	const auto fp = profile.fingerprint.empty() ? "chrome" : profile.fingerprint;
+	const auto flow = profile.flow;
+	std::string json = "{\n"
+		"  \"log\": { \"disabled\": true },\n"
+		"  \"inbounds\": [\n"
+		"    {\n"
+		"      \"type\": \"socks\",\n"
+		"      \"tag\": \"socks-in\",\n"
+		"      \"listen\": \"127.0.0.1\",\n"
+		"      \"listen_port\": " + std::to_string(socksPort) + "\n"
+		"    }\n"
+		"  ],\n"
+		"  \"outbounds\": [\n"
+		"    {\n"
+		"      \"type\": \"vless\",\n"
+		"      \"tag\": \"vps-out\",\n"
+		"      \"server\": \"" + JsonEscape(profile.host) + "\",\n"
+		"      \"server_port\": " + std::to_string(profile.port) + ",\n"
+		"      \"uuid\": \"" + JsonEscape(profile.uuid) + "\",\n";
+	if (!flow.empty()) {
+		json += "      \"flow\": \"" + JsonEscape(flow) + "\",\n";
+	}
+	json += "      \"tls\": {\n"
+		"        \"enabled\": true,\n"
+		"        \"server_name\": \"" + JsonEscape(profile.sni) + "\",\n"
+		"        \"utls\": {\n"
+		"          \"enabled\": true,\n"
+		"          \"fingerprint\": \"" + JsonEscape(fp) + "\"\n"
+		"        },\n"
+		"        \"reality\": {\n"
+		"          \"enabled\": true,\n"
+		"          \"public_key\": \"" + JsonEscape(profile.publicKey) + "\",\n"
+		"          \"short_id\": \"" + JsonEscape(profile.shortId) + "\"\n"
+		"        }\n"
+		"      }\n"
+		"    }\n"
+		"  ]\n"
+		"}\n";
+	return json;
+}
+
+std::string BuildXrayClientConfigJson(
+		const VpsProfile &profile,
+		uint16_t socksPort) {
+	const auto fp = profile.fingerprint.empty() ? "chrome" : profile.fingerprint;
+	std::string json = "{\n"
+		"  \"log\": { \"loglevel\": \"none\" },\n"
+		"  \"inbounds\": [\n"
+		"    {\n"
+		"      \"listen\": \"127.0.0.1\",\n"
+		"      \"port\": " + std::to_string(socksPort) + ",\n"
+		"      \"protocol\": \"socks\",\n"
+		"      \"settings\": { \"udp\": true }\n"
+		"    }\n"
+		"  ],\n"
+		"  \"outbounds\": [\n"
+		"    {\n"
+		"      \"protocol\": \"vless\",\n"
+		"      \"settings\": {\n"
+		"        \"vnext\": [\n"
+		"          {\n"
+		"            \"address\": \"" + JsonEscape(profile.host) + "\",\n"
+		"            \"port\": " + std::to_string(profile.port) + ",\n"
+		"            \"users\": [\n"
+		"              {\n"
+		"                \"id\": \"" + JsonEscape(profile.uuid) + "\",\n"
+		"                \"encryption\": \"none\",\n"
+		"                \"flow\": \"" + JsonEscape(profile.flow) + "\"\n"
+		"              }\n"
+		"            ]\n"
+		"          }\n"
+		"        ]\n"
+		"      },\n"
+		"      \"streamSettings\": {\n"
+		"        \"network\": \"tcp\",\n"
+		"        \"security\": \"reality\",\n"
+		"        \"realitySettings\": {\n"
+		"          \"serverName\": \"" + JsonEscape(profile.sni) + "\",\n"
+		"          \"fingerprint\": \"" + JsonEscape(fp) + "\",\n"
+		"          \"publicKey\": \"" + JsonEscape(profile.publicKey) + "\",\n"
+		"          \"shortId\": \"" + JsonEscape(profile.shortId) + "\"\n"
+		"        }\n"
+		"      }\n"
+		"    }\n"
+		"  ]\n"
+		"}\n";
+	return json;
+}
+
+std::string ParseCountryCodeFromGeoJson(std::string_view json) {
+	for (const auto key : { "country", "country_code", "countryCode" }) {
+		const auto val = UpperAscii(TrimAscii(ExtractJsonStringValue(json, key)));
+		if (val.size() == 2
+			&& val[0] >= 'A' && val[0] <= 'Z'
+			&& val[1] >= 'A' && val[1] <= 'Z') {
+			return val;
+		}
+	}
+	return {};
+}
+
+VpsGuardAction EvaluateVpsGuard(
+		VpsMode mode,
+		bool hasValidProfile,
+		bool tunnelRunning,
+		bool isRussia,
+		bool timedOutConnecting,
+		bool autoModalEnabled,
+		bool dismissedThisSession) {
+	if (mode == VpsMode::Off) {
+		return tunnelRunning ? VpsGuardAction::StopTunnel : VpsGuardAction::None;
+	}
+	if (mode == VpsMode::Manual) {
+		if (hasValidProfile) {
+			return tunnelRunning ? VpsGuardAction::None : VpsGuardAction::StartTunnel;
+		}
+		return (!dismissedThisSession && autoModalEnabled)
+			? VpsGuardAction::ShowSetupModal
+			: VpsGuardAction::None;
+	}
+	// Auto mode.
+	if (tunnelRunning) {
+		return VpsGuardAction::None;
+	}
+	if (isRussia || timedOutConnecting) {
+		if (hasValidProfile) {
+			return VpsGuardAction::StartTunnel;
+		}
+		if (autoModalEnabled && !dismissedThisSession) {
+			return VpsGuardAction::ShowSetupModal;
+		}
+	}
+	return VpsGuardAction::None;
+}
+
 } // namespace AvnTg

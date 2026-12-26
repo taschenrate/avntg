@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "avntg/avntg_logic.h"
 #include "avntg/avntg_settings.h"
 #include "avntg/avntg_side_rail.h"
+#include "avntg/avntg_vps.h"
 #include "avntg/settings_avntg.h"
 #include "base/event_filter.h"
 #include "base/options.h"
@@ -166,7 +167,8 @@ void FiltersMenu::setup() {
 	rpl::merge(
 		AvnTg::Settings::instance().sideRailChanged(),
 		AvnTg::Settings::instance().ghostChanged(),
-		AvnTg::Settings::instance().streamerChanged()
+		AvnTg::Settings::instance().streamerChanged(),
+		AvnTg::Vps::StateChanges()
 	) | rpl::on_next([=] {
 		rebuildSideRail();
 	}, _outer.lifetime());

@@ -162,6 +162,51 @@ int main() {
 	Expect(ClampTypingEffectSize(10) == 60 && ClampTypingEffectSize(300) == 160, "typing size clamp");
 	Expect(ClampSideRailNavPos(-1) == 0 && ClampSideRailNavPos(5) == 2, "side rail nav pos clamp");
 
+	// 11. VPS VLESS URI parsing, config generation, masking, Geo-IP, and ConnectionGuard
+	Expect(ClampVpsMode(-1) == 0 && ClampVpsMode(9) == 2, "vps mode clamp");
+	Expect(ClampVpsTimeoutSec(1) == 3 && ClampVpsTimeoutSec(5) == 5 && ClampVpsTimeoutSec(99) == 30, "vps timeout clamp");
+
+	const auto parsed = ParseVlessUri(
+		"vless://11111111-2222-3333-4444-555555555555@nl.example.test:443"
+		"?encryption=none&security=reality&sni=www.microsoft.com"
+		"&pbk=PubKeySample123&sid=a1b2c3d4&fp=chrome&flow=xtls-rprx-vision#NL%20Relay");
+	Expect(parsed.has_value(), "parse valid vless reality uri");
+	Expect(parsed && parsed->host == "nl.example.test" && parsed->port == 443, "vless host and port");
+	Expect(parsed && parsed->sni == "www.microsoft.com" && parsed->publicKey == "PubKeySample123", "vless sni and pbk");
+	Expect(parsed && parsed->shortId == "a1b2c3d4" && parsed->remark == "NL Relay", "vless sid and decoded remark");
+
+	const auto parsedV6 = ParseVlessUri(
+		"vless://uuid-v6@[2001:db8::1]:8443?sni=example.com&pbk=key123");
+	Expect(parsedV6.has_value() && parsedV6->host == "2001:db8::1" && parsedV6->port == 8443, "parse ipv6 vless uri");
+	Expect(!ParseVlessUri("socks5://1.2.3.4:1080").has_value(), "reject non-vless uri");
+	Expect(!ParseVlessUri("vless://only-uuid@host:443").has_value(), "reject vless without sni/pbk");
+	Expect(!ParseVlessUri("vless://u@host:99999?sni=a&pbk=b").has_value(), "reject out-of-range port");
+
+	if (parsed) {
+		const auto built = BuildVlessUri(*parsed);
+		Expect(ParseVlessUri(built).has_value(), "vless uri round-trip");
+		const auto sbCfg = BuildSingBoxClientConfigJson(*parsed, 18080);
+		Expect(sbCfg.find("\"127.0.0.1\"") != std::string::npos, "sing-box binds loopback");
+		Expect(sbCfg.find("0.0.0.0") == std::string::npos, "sing-box never binds 0.0.0.0");
+		Expect(sbCfg.find("\"disabled\": true") != std::string::npos, "sing-box disables logs");
+		const auto xrCfg = BuildXrayClientConfigJson(*parsed, 18081);
+		Expect(xrCfg.find("\"127.0.0.1\"") != std::string::npos && xrCfg.find("\"loglevel\": \"none\"") != std::string::npos, "xray loopback and no logs");
+	}
+
+	Expect(MaskVpsSensitive("11111111-2222-3333-4444-555555555555") == "11***55", "mask uuid");
+	Expect(MaskVpsSensitive("ab") == "****", "mask short secret");
+	Expect(ParseCountryCodeFromGeoJson("{\"ip\":\"1.2.3.4\",\"country\":\"ru\"}") == "RU", "geo json country");
+	Expect(ParseCountryCodeFromGeoJson("{\"country_code\":\"NL\"}") == "NL", "geo json country_code");
+	Expect(ParseCountryCodeFromGeoJson("{\"error\":true}") == "", "geo json invalid");
+
+	Expect(EvaluateVpsGuard(VpsMode::Off, true, true, true, true, true, false) == VpsGuardAction::StopTunnel, "off stops running tunnel");
+	Expect(EvaluateVpsGuard(VpsMode::Off, true, false, true, true, true, false) == VpsGuardAction::None, "off stays direct");
+	Expect(EvaluateVpsGuard(VpsMode::Manual, true, false, false, false, true, false) == VpsGuardAction::StartTunnel, "manual starts tunnel immediately");
+	Expect(EvaluateVpsGuard(VpsMode::Auto, true, false, true, false, true, false) == VpsGuardAction::StartTunnel, "auto starts tunnel in RU");
+	Expect(EvaluateVpsGuard(VpsMode::Auto, false, false, false, true, true, false) == VpsGuardAction::ShowSetupModal, "auto shows modal on timeout without profile");
+	Expect(EvaluateVpsGuard(VpsMode::Auto, false, false, false, true, true, true) == VpsGuardAction::None, "auto respects session dismissal");
+	Expect(EvaluateVpsGuard(VpsMode::Auto, true, false, false, false, true, false) == VpsGuardAction::None, "auto stays direct outside RU when healthy");
+
 	std::cout << "AvnTg logic tests: " << gPassed << " passed, " << gFailed << " failed.\n";
 	return gFailed == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
