@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - avntg-main
+    paths-ignore:
+      - "mobile/**"
+      - ".github/workflows/avntg-android.yml"
 
 jobs:
   build-win64:

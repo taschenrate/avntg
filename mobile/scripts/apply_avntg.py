@@ -102,8 +102,8 @@ PATCHES = [
                 "org.telegram.avntg.AvnTgBootstrap.attachChatWallpaper(contentView, this);\n        contentView.addView(chatListView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));",
             ),
             (
-                "if (id == -1) {",
-                "if (org.telegram.avntg.AvnTgBootstrap.handleChatMenuClick(ChatActivity.this, id, chatActivityEnterView, dialog_id)) {\n                    return;\n                }\n                if (id == -1) {",
+                "if (id == -1) {\n                    if (isInPollAddOptionMode()) {",
+                "if (org.telegram.avntg.AvnTgBootstrap.handleChatMenuClick(ChatActivity.this, id, chatActivityEnterView, dialog_id)) {\n                    return;\n                }\n                if (id == -1) {\n                    if (isInPollAddOptionMode()) {",
             ),
             (
                 "headerItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));",
@@ -133,7 +133,7 @@ PATCHES = [
         [
             (
                 "items.add(UItem.asCustomShadow(topView, 200 - 12));",
-                "items.add(UItem.asCustomShadow(topView, 200 - 12));\n        items.add(SettingCell.Factory.of(9900, 0xFFFF6B00, 0xFFCC4E00, R.drawable.msg_settings, \"AvnTG\", null, org.telegram.avntg.AvnTgVpsManager.get().getStatusBadgeText()));\n        items.add(UItem.asShadow(null));",
+                "items.add(UItem.asCustomShadow(topView, 200 - 12));\n        items.add(SettingCell.Factory.of(9900, 0xFFFF6B00, 0xFFCC4E00, R.drawable.settings_chat, \"AvnTG\", null, org.telegram.avntg.AvnTgVpsManager.get().getStatusBadgeText()));\n        items.add(UItem.asShadow(null));",
             ),
             (
                 "if (!getMessagesController().premiumFeaturesBlocked()) {\n            items.add(SettingCell.Factory.of(11, 0xFFB659FF, 0xFF617CFF, R.drawable.settings_premium, getString(R.string.TelegramPremium)));\n        }",
@@ -164,6 +164,17 @@ PATCHES = [
                 "public static int getColor(int key, boolean[] isDefault, boolean ignoreAnimation) {",
                 "public static int getColor(int key, boolean[] isDefault, boolean ignoreAnimation) {\n        Integer avnColor = org.telegram.avntg.AvnTgTheme.resolveColor(key);\n        if (avnColor != null) {\n            if (isDefault != null) {\n                isDefault[0] = false;\n            }\n            return avnColor;\n        }",
             ),
+        ],
+    ),
+    (
+        "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java",
+        [
+            ("public static boolean CHECK_UPDATES = true;", "public static boolean CHECK_UPDATES = false;"),
+            ("public static int APP_ID = 4;", "public static int APP_ID = 611335;"),
+            ('public static String APP_HASH = "014b35b6184100b085b0d0572f9b5103";', 'public static String APP_HASH = "d524b414d21f4d37f08684c1df41ac9c";'),
+            ("public static boolean IS_BILLING_UNAVAILABLE = false;", "public static boolean IS_BILLING_UNAVAILABLE = true;"),
+            ("public static boolean SUPPORTS_PASSKEYS = true;", "public static boolean SUPPORTS_PASSKEYS = false;"),
+            ("public static boolean SUPPORTS_FPNV = true;", "public static boolean SUPPORTS_FPNV = false;"),
         ],
     ),
     (

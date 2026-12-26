@@ -9,6 +9,9 @@ on:
       - "mobile/**"
       - ".github/workflows/avntg-android.yml"
 
+permissions:
+  contents: write
+
 jobs:
   build-android:
     name: Build AvnTG (Android arm64 APK)
@@ -27,20 +30,28 @@ jobs:
       - name: Verify mobile overlay & upstream anchors
         run: python3 mobile/scripts/verify_overlay.py
 
-      - name: Set up Android SDK & NDK
-        uses: android-actions/setup-android@v3
-        with:
-          cmdline-tools-version: "15859902"
-
-      - name: Install Android SDK components
+      - name: Install Android SDK & NDK components
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager \
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMGR="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMGR" ]; then
+            mkdir -p "$SDK_ROOT/cmdline-tools"
+            curl -fL "https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip" -o /tmp/cmdtools.zip
+            unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            mv /tmp/cmdtools/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
+            rm -rf /tmp/cmdtools /tmp/cmdtools.zip
+          fi
+          yes | "$SDKMGR" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDKMGR" --sdk_root="$SDK_ROOT" \
             "platforms;android-36" \
             "build-tools;36.0.0" \
             "platform-tools" \
             "ndk;27.2.12479018" \
             "cmake;3.22.1"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
       - name: Cache Gradle
         uses: actions/cache@v4
@@ -93,3 +104,9 @@ jobs:
             AvnTG-android-arm64.apk
             SHA256SUMS-android.txt
           retention-days: 30
+
+      - name: Attach APK to GitHub Release v7.5.3-avntg.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v7.5.3-avntg.1 AvnTG-android-arm64.apk SHA256SUMS-android.txt --clobber -R "${{ github.repository }}"
