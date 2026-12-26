@@ -198,8 +198,12 @@ PATCHES = [
                 'abiFilters "arm64-v8a"',
             ),
             (
-                'applicationIdSuffix ".web"',
-                'applicationIdSuffix ""',
+                'signingConfig signingConfigs.debug\n            applicationIdSuffix ".web"',
+                'signingConfig signingConfigs.debug\n            applicationIdSuffix ""',
+            ),
+            (
+                'signingConfig signingConfigs.release\n            applicationIdSuffix ".web"',
+                'signingConfig signingConfigs.release\n            applicationIdSuffix ""',
             ),
         ],
     ),
@@ -294,16 +298,20 @@ def patch_google_services(upstream: Path, package_id: str):
         data = json.loads(gs.read_text(encoding="utf-8"))
         clients = data.get("client", [])
         if clients:
-            has_pkg = any(
-                c.get("client_info", {}).get("android_client_info", {}).get("package_name") == package_id
-                for c in clients
-            )
-            if not has_pkg:
-                clone = json.loads(json.dumps(clients[0]))
-                clone["client_info"]["android_client_info"]["package_name"] = package_id
-                clients.append(clone)
+            changed = False
+            for pkg in (package_id, f"{package_id}.web"):
+                has_pkg = any(
+                    c.get("client_info", {}).get("android_client_info", {}).get("package_name") == pkg
+                    for c in clients
+                )
+                if not has_pkg:
+                    clone = json.loads(json.dumps(clients[0]))
+                    clone["client_info"]["android_client_info"]["package_name"] = pkg
+                    clients.append(clone)
+                    changed = True
+                    print(f"[GS] Added {pkg} entry to {gs.relative_to(upstream)}")
+            if changed:
                 gs.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-                print(f"[GS] Added {package_id} entry to {gs.relative_to(upstream)}")
 
 
 def download_sing_box_android(upstream: Path, lock: dict):

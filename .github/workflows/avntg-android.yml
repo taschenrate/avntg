@@ -85,6 +85,7 @@ jobs:
           ORG_GRADLE_PROJECT_org_gradle_jvmargs: "-Xmx8g -XX:MaxMetaspaceSize=1g"
         run: |
           chmod +x gradlew
+          ./gradlew :TMessagesProj_AppStandalone:processAfatStandaloneGoogleServices :TMessagesProj:compileReleaseJavaWithJavac --stacktrace
           ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --stacktrace
 
       - name: Package APK & SHA-256
