@@ -367,24 +367,39 @@ public class AvnTgSettingsActivity extends BaseFragment {
                         exclBtnRef[0].setText("Исключения авто-точки (" + cfg.getAutoDotExcludedDialogIds().size() + ")")),
                 false);
         final Button[] provBtnRef = new Button[1];
+        final Button[] modelBtnRef = new Button[1];
         provBtnRef[0] = addAction(aiCard, "Провайдер AI: " + describeAiProvider(cfg.getAiProvider()), () -> {
-            String[] opts = new String[]{"Gemini", "Groq", "OpenAI", "Custom URL"};
+            String[] opts = new String[]{"Gemini", "Groq (gsk_...)", "OpenAI", "Custom URL", "xAI Grok (xai-...)"};
             new AlertDialog.Builder(context, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                     .setTitle("AI провайдер")
                     .setItems(opts, (d, w) -> {
                         cfg.setAiProvider(w);
+                        String defModel = AvnTgLogic.getDefaultAiModel(w);
+                        cfg.setAiModel(defModel);
                         provBtnRef[0].setText("Провайдер AI: " + describeAiProvider(w));
+                        if (modelBtnRef[0] != null) {
+                            modelBtnRef[0].setText("Модель AI: " + defModel);
+                        }
                     })
                     .show();
         }, false);
         addAction(aiCard, "API-ключ AI (Keystore)", () -> showTextInput(context, "API-ключ AI", cfg.getAiApiKey(), true, cfg::setAiApiKey), false);
-        final Button[] modelBtnRef = new Button[1];
         modelBtnRef[0] = addAction(aiCard, "Модель AI: " + cfg.getAiModel(),
                 () -> showTextInput(context, "Модель AI", cfg.getAiModel(), false, val -> {
                     cfg.setAiModel(val);
-                    modelBtnRef[0].setText("Модель AI: " + val);
+                    modelBtnRef[0].setText("Модель AI: " + cfg.getAiModel());
                 }), false);
+        addAction(aiCard, "Проверить соединение AI", () -> AvnTgAiClient.testConnection(context), true);
         addAction(aiCard, "Custom Endpoint URL", () -> showTextInput(context, "Endpoint URL", cfg.getAiCustomEndpoint(), false, cfg::setAiCustomEndpoint), false);
+        TextView aiHint = new TextView(context);
+        aiHint.setText("В чате: меню ⋮ → AI-редактор AvnGram. Префиксы ключей gsk_ (Groq) / xai- (Grok) / AIza (Gemini) распознаются автоматически.");
+        aiHint.setTextColor(AvnTgTheme.COLOR_TEXT_MUTED);
+        aiHint.setTextSize(12f);
+        LinearLayout.LayoutParams ahlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ahlp.topMargin = dp(context, 8);
+        aiHint.setLayoutParams(ahlp);
+        aiCard.addView(aiHint);
         root.addView(aiCard);
 
         // 5. Interface & LiteGram
@@ -520,6 +535,7 @@ public class AvnTgSettingsActivity extends BaseFragment {
             case AvnTgConfig.AI_GROQ: return "Groq";
             case AvnTgConfig.AI_OPENAI: return "OpenAI";
             case AvnTgConfig.AI_CUSTOM: return "Custom";
+            case AvnTgConfig.AI_XAI_GROK: return "xAI Grok";
             case AvnTgConfig.AI_GEMINI:
             default: return "Gemini";
         }

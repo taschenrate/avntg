@@ -141,6 +141,32 @@ public class AvnTgMobileLogicTest {
         eq(AvnTgLogic.getAccentColor(0), 0xFFFF6B00, "default accent orange");
         eq(AvnTgLogic.getAccentName(3), "Ледяной циан", "accent name 3");
 
+        // 10. AI endpoint resolution (Groq / xAI Grok / Gemini / Custom) & error parsing
+        AvnTgLogic.ResolvedAiEndpoint epGroq = AvnTgLogic.resolveAiEndpoint(
+                AvnTgLogic.AI_PROVIDER_GEMINI, "gsk_test123", "gemini-2.0-flash", "");
+        eq(epGroq.url, "https://api.groq.com/openai/v1/chat/completions", "gsk_ auto-routes to Groq");
+        eq(epGroq.model, "llama-3.3-70b-versatile", "gsk_ swaps stale gemini model");
+        check(!epGroq.isGemini, "Groq is OpenAI-compatible");
+
+        AvnTgLogic.ResolvedAiEndpoint epGrok = AvnTgLogic.resolveAiEndpoint(
+                AvnTgLogic.AI_PROVIDER_GROQ, "xai-test123", "gemini-2.0-flash", "");
+        eq(epGrok.url, "https://api.x.ai/v1/chat/completions", "xai- auto-routes to xAI Grok");
+        eq(epGrok.model, "grok-3-mini", "xai- swaps stale model to grok-3-mini");
+        eq(epGrok.providerLabel, "xAI Grok", "xai- label");
+
+        AvnTgLogic.ResolvedAiEndpoint epGem = AvnTgLogic.resolveAiEndpoint(
+                AvnTgLogic.AI_PROVIDER_GROQ, "AIzaTestKey", "llama-3.3-70b-versatile", "");
+        check(epGem.isGemini && epGem.model.equals("gemini-2.0-flash"), "AIza auto-routes to Gemini");
+
+        AvnTgLogic.ResolvedAiEndpoint epCustom = AvnTgLogic.resolveAiEndpoint(
+                AvnTgLogic.AI_PROVIDER_CUSTOM, "gsk_custom", "my-model", "https://my.proxy/v1/chat/completions");
+        eq(epCustom.url, "https://my.proxy/v1/chat/completions", "custom keeps custom URL");
+        eq(epCustom.model, "my-model", "custom keeps model");
+
+        eq(AvnTgLogic.extractApiErrorMessage(401, "{\"error\":{\"message\":\"Invalid API Key\"}}"),
+                "AI API (401): Invalid API Key", "parse json error message");
+        eq(AvnTgLogic.extractApiErrorMessage(500, ""), "Ошибка AI API (500)", "empty error fallback");
+
         System.out.println("AvnTgMobileLogicTest: " + passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);

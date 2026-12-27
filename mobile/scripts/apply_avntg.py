@@ -162,6 +162,10 @@ PATCHES = [
                 "ViewCompat.setOnApplyWindowInsetsListener(fragmentView, this::onApplyWindowInsets);\n        return fragmentView;",
                 "org.telegram.avntg.AvnTgBootstrap.attachColdArchiveBarIfArchive(this, contentView, folderId);\n        ViewCompat.setOnApplyWindowInsetsListener(fragmentView, this::onApplyWindowInsets);\n        return fragmentView;",
             ),
+            (
+                "logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);\n                SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.AppName));\n                ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);\n                actionBar.setTitle(ssb, statusDrawable);",
+                "actionBar.setTitle(org.telegram.avntg.AvnTgBootstrap.makeHeaderTitle(getThemedColor(Theme.key_actionBarDefaultTitle)), statusDrawable);",
+            ),
         ],
     ),
     (
@@ -290,6 +294,14 @@ PATCHES = [
                 "public static int getColor(int key, boolean[] isDefault, boolean ignoreAnimation) {",
                 "public static int getColor(int key, boolean[] isDefault, boolean ignoreAnimation) {\n        Integer avnColor = org.telegram.avntg.AvnTgTheme.resolveColor(key);\n        if (avnColor != null) {\n            if (isDefault != null) {\n                isDefault[0] = false;\n            }\n            return avnColor;\n        }",
             ),
+            (
+                "public static boolean isCurrentThemeDark() {\n        return currentTheme.isDark();\n    }",
+                "public static boolean isCurrentThemeDark() {\n        if (org.telegram.avntg.AvnTgTheme.isObsidianActive()) {\n            return true;\n        }\n        return currentTheme.isDark();\n    }",
+            ),
+            (
+                "private static void applyTheme(ThemeInfo themeInfo, boolean save, boolean removeWallpaperOverride, final boolean nightTheme) {\n        if (themeInfo == null) {\n            return;\n        }",
+                "private static void applyTheme(ThemeInfo themeInfo, boolean save, boolean removeWallpaperOverride, final boolean nightTheme) {\n        if (themeInfo == null) {\n            return;\n        }\n        if (save && !org.telegram.avntg.AvnTgTheme.isInternalApply()) {\n            org.telegram.avntg.AvnTgTheme.onUserSelectedTelegramTheme();\n        }",
+            ),
         ],
     ),
     (
@@ -308,6 +320,41 @@ PATCHES = [
         [
             ('<string name="AppName">Telegram</string>', '<string name="AppName">AvnGram</string>'),
             ('<string name="AppNameBeta">Telegram Beta</string>', '<string name="AppNameBeta">AvnGram</string>'),
+        ],
+    ),
+    (
+        "TMessagesProj/src/main/res/values/styles.xml",
+        [
+            (
+                '<item name="android:colorBackground">@android:color/white</item>\n        <item name="android:windowBackground">@android:color/white</item>',
+                '<item name="android:colorBackground">#0A0A0D</item>\n        <item name="android:windowBackground">#0A0A0D</item>',
+            ),
+        ],
+    ),
+    (
+        "TMessagesProj/src/main/res/values-night/styles.xml",
+        [
+            (
+                '<item name="android:colorBackground">#1f2732</item>\n        <item name="android:windowBackground">#1f2732</item>',
+                '<item name="android:colorBackground">#0A0A0D</item>\n        <item name="android:windowBackground">#0A0A0D</item>',
+            ),
+            (
+                '<item name="android:windowSplashScreenAnimatedIcon">@drawable/tg_splash_320</item>\n        <item name="android:windowSplashScreenAnimationDuration">@integer/splash_screen_duration</item>\n        <item name="android:windowSplashScreenBackground">#1f2732</item>',
+                '<item name="android:windowSplashScreenAnimatedIcon">@drawable/avngram_splash_icon</item>\n        <item name="android:windowSplashScreenAnimationDuration">0</item>\n        <item name="android:windowSplashScreenBackground">#0A0A0D</item>',
+            ),
+        ],
+    ),
+    (
+        "TMessagesProj/src/main/res/values-v31/styles.xml",
+        [
+            (
+                '<item name="android:colorBackground">@android:color/white</item>\n        <item name="android:windowBackground">@android:color/white</item>',
+                '<item name="android:colorBackground">#0A0A0D</item>\n        <item name="android:windowBackground">#0A0A0D</item>',
+            ),
+            (
+                '<item name="android:windowSplashScreenAnimatedIcon">@drawable/tg_splash_320</item>\n        <item name="android:windowSplashScreenAnimationDuration">@integer/splash_screen_duration</item>\n        <item name="android:windowSplashScreenBackground">?android:windowBackground</item>',
+                '<item name="android:windowSplashScreenAnimatedIcon">@drawable/avngram_splash_icon</item>\n        <item name="android:windowSplashScreenAnimationDuration">0</item>\n        <item name="android:windowSplashScreenBackground">#0A0A0D</item>',
+            ),
         ],
     ),
     (
@@ -439,6 +486,13 @@ def copy_assets_and_icons(upstream: Path):
     drawable_dir.mkdir(parents=True, exist_ok=True)
     for bg_name in ("icon_background_sa.xml", "icon_background.xml", "icon_background_round.xml"):
         (drawable_dir / bg_name).write_text(bg_xml, encoding="utf-8")
+
+    splash_xml = """<?xml version="1.0" encoding="utf-8"?>
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@mipmap/icon_foreground_sa"
+    android:inset="26%" />
+"""
+    (drawable_dir / "avngram_splash_icon.xml").write_text(splash_xml, encoding="utf-8")
 
     adaptive_xml = """<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">

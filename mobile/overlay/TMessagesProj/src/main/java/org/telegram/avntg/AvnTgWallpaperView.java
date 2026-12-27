@@ -34,6 +34,7 @@ public final class AvnTgWallpaperView extends View {
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint scrimPaint = new Paint();
+    private final Paint animScrimPaint = new Paint();
     private final Rect srcRect = new Rect();
     private final Rect dstRect = new Rect();
     private final Random random = new Random(0xA7076);
@@ -63,7 +64,8 @@ public final class AvnTgWallpaperView extends View {
 
     public AvnTgWallpaperView(Context context) {
         super(context);
-        scrimPaint.setColor(0x880D0D0F);
+        scrimPaint.setColor(0x990A0A0D);
+        animScrimPaint.setColor(0x550A0A0D);
         paint.setTypeface(Typeface.MONOSPACE);
         for (int i = 0; i < emberX.length; i++) {
             emberX[i] = random.nextFloat();
@@ -216,6 +218,7 @@ public final class AvnTgWallpaperView extends View {
             } else {
                 drawFloatingEmbers(canvas, w, h, density * scale);
             }
+            canvas.drawRect(0, 0, w, h, animScrimPaint);
         }
     }
 
@@ -246,8 +249,8 @@ public final class AvnTgWallpaperView extends View {
                 if (y < -textSize || y > h + textSize) {
                     continue;
                 }
-                int alpha = Math.max(16, 170 - row * 14);
-                paint.setColor(row == 0 ? 0xFFFFB266 : (alpha << 24) | 0x00FF6B00);
+                int alpha = Math.max(12, 105 - row * 8);
+                paint.setColor(row == 0 ? 0xAAFFB266 : (alpha << 24) | 0x00FF6B00);
                 int idx = Math.abs((c * 31 + row * 17 + (int) (phase * 4f)) % MATRIX_CHARS.length());
                 canvas.drawText(MATRIX_CHARS, idx, idx + 1, x, y, paint);
             }

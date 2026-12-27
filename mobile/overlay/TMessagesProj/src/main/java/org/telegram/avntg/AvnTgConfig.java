@@ -20,6 +20,7 @@ public final class AvnTgConfig {
     public static final int AI_GROQ = 1;
     public static final int AI_OPENAI = 2;
     public static final int AI_CUSTOM = 3;
+    public static final int AI_XAI_GROK = 4;
 
     private static volatile AvnTgConfig instance;
     private final Context appContext;
@@ -371,15 +372,19 @@ public final class AvnTgConfig {
     }
 
     public int getAiProvider() {
-        return AvnTgLogic.clamp(prefs.getInt("ai_provider", AI_GEMINI), 0, 3);
+        return AvnTgLogic.clamp(prefs.getInt("ai_provider", AI_GEMINI), 0, 4);
     }
 
     public void setAiProvider(int provider) {
-        prefs.edit().putInt("ai_provider", AvnTgLogic.clamp(provider, 0, 3)).apply();
+        prefs.edit().putInt("ai_provider", AvnTgLogic.clamp(provider, 0, 4)).apply();
     }
 
     public String getAiModel() {
-        return prefs.getString("ai_model", "gemini-2.0-flash");
+        String stored = prefs.getString("ai_model", "").trim();
+        if (stored.isEmpty()) {
+            return AvnTgLogic.getDefaultAiModel(getAiProvider());
+        }
+        return stored;
     }
 
     public void setAiModel(String model) {

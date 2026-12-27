@@ -1,4 +1,4 @@
-name: AvnTG Android Release
+name: AvnGram Android Release
 
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-android:
-    name: Build AvnTG (Android arm64 APK)
+    name: Build AvnGram (Android arm64 APK)
     runs-on: ubuntu-latest
 
     steps:
@@ -105,9 +105,3 @@ jobs:
             AvnGram-android-arm64.apk
             SHA256SUMS-android.txt
           retention-days: 30
-
-      - name: Attach APK to GitHub Release v7.5.3-avntg.1
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload v7.5.3-avntg.1 AvnGram-android-arm64.apk SHA256SUMS-android.txt --clobber -R "${{ github.repository }}"

@@ -61,21 +61,22 @@ public final class AvnTgAiClient {
             cb.onDone(false, "Укажите API-ключ в Настройки -> AvnGram -> AI-редактор");
             return;
         }
-        int provider = cfg.getAiProvider();
-        String model = cfg.getAiModel();
-        String customUrl = cfg.getAiCustomEndpoint();
+        AvnTgLogic.ResolvedAiEndpoint ep = AvnTgLogic.resolveAiEndpoint(
+                cfg.getAiProvider(),
+                apiKey,
+                cfg.getAiModel(),
+                cfg.getAiCustomEndpoint());
+        if (ep.url == null || ep.url.isEmpty()) {
+            cb.onDone(false, "Не задан Custom Endpoint URL");
+            return;
+        }
         String systemPrompt = AvnTgLogic.buildAiSystemPrompt(presetIndex);
 
         EXECUTOR.execute(() -> {
             HttpURLConnection conn = null;
             try {
-                String urlStr;
-                JSONObject payload;
-                boolean isGemini = (provider == AvnTgConfig.AI_GEMINI);
-                if (isGemini) {
-                    String m = (model == null || model.isEmpty()) ? "gemini-2.0-flash" : model;
-                    urlStr = "https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent";
-                    payload = new JSONObject();
+                JSONObject payload = new JSONObject();
+                if (ep.isGemini) {
                     JSONObject sys = new JSONObject();
                     sys.put("parts", new JSONArray().put(new JSONObject().put("text", systemPrompt)));
                     payload.put("systemInstruction", sys);
@@ -84,35 +85,22 @@ public final class AvnTgAiClient {
                     user.put("parts", new JSONArray().put(new JSONObject().put("text", text)));
                     payload.put("contents", new JSONArray().put(user));
                 } else {
-                    if (provider == AvnTgConfig.AI_GROQ) {
-                        urlStr = "https://api.groq.com/openai/v1/chat/completions";
-                    } else if (provider == AvnTgConfig.AI_OPENAI) {
-                        urlStr = "https://api.openai.com/v1/chat/completions";
-                    } else {
-                        urlStr = customUrl;
-                    }
-                    if (urlStr == null || urlStr.isEmpty()) {
-                        MAIN.post(() -> cb.onDone(false, "Не задан Custom Endpoint URL"));
-                        return;
-                    }
-                    String m = (model == null || model.isEmpty())
-                            ? (provider == AvnTgConfig.AI_GROQ ? "llama-3.3-70b-versatile" : "gpt-4o-mini")
-                            : model;
-                    payload = new JSONObject();
-                    payload.put("model", m);
+                    payload.put("model", ep.model);
                     JSONArray messages = new JSONArray();
                     messages.put(new JSONObject().put("role", "system").put("content", systemPrompt));
                     messages.put(new JSONObject().put("role", "user").put("content", text));
                     payload.put("messages", messages);
                 }
 
-                conn = (HttpURLConnection) new URL(urlStr).openConnection();
+                conn = (HttpURLConnection) new URL(ep.url).openConnection();
                 conn.setRequestMethod("POST");
-                conn.setConnectTimeout(10000);
-                conn.setReadTimeout(20000);
+                conn.setConnectTimeout(12000);
+                conn.setReadTimeout(25000);
                 conn.setDoOutput(true);
                 conn.setRequestProperty("Content-Type", "application/json");
-                if (isGemini) {
+                conn.setRequestProperty("Accept", "application/json");
+                conn.setRequestProperty("User-Agent", "AvnGram/1.0");
+                if (ep.isGemini) {
                     conn.setRequestProperty("x-goog-api-key", apiKey);
                 } else {
                     conn.setRequestProperty("Authorization", "Bearer " + apiKey);
@@ -126,13 +114,13 @@ public final class AvnTgAiClient {
                 int code = conn.getResponseCode();
                 String resp = readAll(code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream());
                 if (code < 200 || code >= 300) {
-                    String err = "Ошибка AI API (" + code + ")";
-                    MAIN.post(() -> cb.onDone(false, err));
+                    String err = AvnTgLogic.extractApiErrorMessage(code, resp);
+                    MAIN.post(() -> cb.onDone(false, ep.providerLabel + " · " + err));
                     return;
                 }
                 JSONObject json = new JSONObject(resp);
                 String result = "";
-                if (isGemini) {
+                if (ep.isGemini) {
                     JSONArray cands = json.optJSONArray("candidates");
                     if (cands != null && cands.length() > 0) {
                         JSONObject content = cands.getJSONObject(0).optJSONObject("content");
@@ -154,17 +142,53 @@ public final class AvnTgAiClient {
                 }
                 final String finalText = result.trim();
                 if (finalText.isEmpty()) {
-                    MAIN.post(() -> cb.onDone(false, "Пустой ответ от AI"));
+                    MAIN.post(() -> cb.onDone(false, ep.providerLabel + ": пустой ответ"));
                 } else {
                     MAIN.post(() -> cb.onDone(true, finalText));
                 }
             } catch (Throwable t) {
-                MAIN.post(() -> cb.onDone(false, "Не удалось связаться с AI API"));
+                String msg = t.getClass().getSimpleName();
+                if (t.getMessage() != null && !t.getMessage().isEmpty()) {
+                    String detail = t.getMessage();
+                    if (detail.length() > 100) {
+                        detail = detail.substring(0, 100);
+                    }
+                    msg = msg + ": " + detail;
+                }
+                final String finalErr = ep.providerLabel + ": " + msg;
+                MAIN.post(() -> cb.onDone(false, finalErr));
             } finally {
                 if (conn != null) {
                     conn.disconnect();
                 }
             }
+        });
+    }
+
+    public static void testConnection(Context context) {
+        if (context == null) {
+            return;
+        }
+        AvnTgConfig cfg = AvnTgConfig.get();
+        if (cfg == null) {
+            Toast.makeText(context, "Конфиг не инициализирован", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String apiKey = cfg.getAiApiKey();
+        if (apiKey == null || apiKey.isEmpty()) {
+            Toast.makeText(context, "Сначала введите API-ключ AI", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        AvnTgLogic.ResolvedAiEndpoint ep = AvnTgLogic.resolveAiEndpoint(
+                cfg.getAiProvider(), apiKey, cfg.getAiModel(), cfg.getAiCustomEndpoint());
+        Toast.makeText(context, "Проверка " + ep.providerLabel + " (" + ep.model + ")...", Toast.LENGTH_SHORT).show();
+        long startMs = System.currentTimeMillis();
+        rewriteAsync("привет как дела", 0, (ok, textOrError) -> {
+            long ms = System.currentTimeMillis() - startMs;
+            String toastText = ok
+                    ? "AI OK (" + ep.providerLabel + " / " + ep.model + ", " + ms + " мс)"
+                    : textOrError;
+            Toast.makeText(context, toastText, Toast.LENGTH_LONG).show();
         });
     }
 

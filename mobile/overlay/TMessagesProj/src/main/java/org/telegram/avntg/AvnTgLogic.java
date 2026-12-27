@@ -579,6 +579,109 @@ public final class AvnTgLogic {
         }
     }
 
+    public static final int AI_PROVIDER_GEMINI = 0;
+    public static final int AI_PROVIDER_GROQ = 1;
+    public static final int AI_PROVIDER_OPENAI = 2;
+    public static final int AI_PROVIDER_CUSTOM = 3;
+    public static final int AI_PROVIDER_XAI_GROK = 4;
+
+    public static final class ResolvedAiEndpoint {
+        public final String url;
+        public final String model;
+        public final boolean isGemini;
+        public final String providerLabel;
+
+        public ResolvedAiEndpoint(String url, String model, boolean isGemini, String providerLabel) {
+            this.url = url;
+            this.model = model;
+            this.isGemini = isGemini;
+            this.providerLabel = providerLabel;
+        }
+    }
+
+    public static String getDefaultAiModel(int provider) {
+        switch (provider) {
+            case AI_PROVIDER_GROQ: return "llama-3.3-70b-versatile";
+            case AI_PROVIDER_OPENAI: return "gpt-4o-mini";
+            case AI_PROVIDER_XAI_GROK: return "grok-3-mini";
+            case AI_PROVIDER_CUSTOM: return "gpt-4o-mini";
+            case AI_PROVIDER_GEMINI:
+            default: return "gemini-2.0-flash";
+        }
+    }
+
+    public static ResolvedAiEndpoint resolveAiEndpoint(
+            int provider,
+            String apiKey,
+            String model,
+            String customUrl) {
+        String key = apiKey == null ? "" : apiKey.trim();
+        String m = model == null ? "" : model.trim();
+        String custom = customUrl == null ? "" : customUrl.trim();
+        int eff = provider;
+
+        if (provider != AI_PROVIDER_CUSTOM) {
+            if (key.startsWith("gsk_")) {
+                eff = AI_PROVIDER_GROQ;
+            } else if (key.startsWith("xai-")) {
+                eff = AI_PROVIDER_XAI_GROK;
+            } else if (key.startsWith("AIza")) {
+                eff = AI_PROVIDER_GEMINI;
+            }
+        }
+
+        String lowerM = m.toLowerCase(Locale.US);
+        if (eff == AI_PROVIDER_GROQ) {
+            if (m.isEmpty() || lowerM.startsWith("gemini-") || lowerM.startsWith("grok-") || lowerM.startsWith("gpt-")) {
+                m = getDefaultAiModel(AI_PROVIDER_GROQ);
+            }
+            return new ResolvedAiEndpoint("https://api.groq.com/openai/v1/chat/completions", m, false, "Groq");
+        }
+        if (eff == AI_PROVIDER_XAI_GROK) {
+            if (m.isEmpty() || lowerM.startsWith("gemini-") || lowerM.startsWith("llama-") || lowerM.startsWith("gpt-")) {
+                m = getDefaultAiModel(AI_PROVIDER_XAI_GROK);
+            }
+            return new ResolvedAiEndpoint("https://api.x.ai/v1/chat/completions", m, false, "xAI Grok");
+        }
+        if (eff == AI_PROVIDER_OPENAI) {
+            if (m.isEmpty() || lowerM.startsWith("gemini-") || lowerM.startsWith("llama-") || lowerM.startsWith("grok-")) {
+                m = getDefaultAiModel(AI_PROVIDER_OPENAI);
+            }
+            return new ResolvedAiEndpoint("https://api.openai.com/v1/chat/completions", m, false, "OpenAI");
+        }
+        if (eff == AI_PROVIDER_CUSTOM) {
+            if (m.isEmpty()) {
+                m = getDefaultAiModel(AI_PROVIDER_CUSTOM);
+            }
+            return new ResolvedAiEndpoint(custom, m, false, "Custom");
+        }
+        if (m.isEmpty() || lowerM.startsWith("llama-") || lowerM.startsWith("grok-") || lowerM.startsWith("gpt-")) {
+            m = getDefaultAiModel(AI_PROVIDER_GEMINI);
+        }
+        String url = "https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent";
+        return new ResolvedAiEndpoint(url, m, true, "Gemini");
+    }
+
+    public static String extractApiErrorMessage(int httpCode, String responseBody) {
+        String msg = "";
+        if (responseBody != null && !responseBody.isEmpty()) {
+            msg = extractJsonStringValue(responseBody, "message").trim();
+            if (msg.isEmpty()) {
+                msg = extractJsonStringValue(responseBody, "error").trim();
+            }
+            if (msg.isEmpty()) {
+                msg = responseBody.replace('\n', ' ').replace('\r', ' ').trim();
+            }
+        }
+        if (msg.length() > 160) {
+            msg = msg.substring(0, 160) + "...";
+        }
+        if (msg.isEmpty()) {
+            return "Ошибка AI API (" + httpCode + ")";
+        }
+        return "AI API (" + httpCode + "): " + msg;
+    }
+
     public static String sha256Hex(String input) {
         if (input == null) {
             return "";

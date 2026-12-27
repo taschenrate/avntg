@@ -3,6 +3,10 @@ package org.telegram.avntg;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -47,7 +51,7 @@ public final class AvnTgBootstrap {
         try {
             AvnTgConfig.init(activity);
             AvnTgVpsManager.get().setCurrentActivity(activity);
-            AvnTgTheme.applyDarkThemeIfFirstRun();
+            AvnTgTheme.ensureDarkBaseIfObsidian();
         } catch (Throwable t) {
             android.util.Log.e("AvnGram", "onActivityResume error", t);
         }
@@ -162,15 +166,23 @@ public final class AvnTgBootstrap {
         }
     }
 
+    public static CharSequence makeHeaderTitle(int fallbackColor) {
+        SpannableStringBuilder ssb = new SpannableStringBuilder("AvnGram");
+        int color = AvnTgTheme.isObsidianActive() ? AvnTgTheme.accent() : fallbackColor;
+        ssb.setSpan(new ForegroundColorSpan(color), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        ssb.setSpan(new StyleSpan(Typeface.BOLD), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return ssb;
+    }
+
     public static void setupChatMenu(ActionBarMenu menu, ActionBarMenuItem headerItem) {
         if (headerItem == null) {
             return;
         }
         try {
-            headerItem.addSubItem(MENU_ID_AI_EDIT, "AI-редактор AvnGram");
-            headerItem.addSubItem(MENU_ID_COLD_ARCHIVE, "В суб-архив (скрытый архив)");
-            headerItem.addSubItem(MENU_ID_AUTODOT_EXCLUDE, "Авто-точка: искл./вкл. для чата");
-            headerItem.addSubItem(MENU_ID_VPS_MODAL, "Сеть и VPS");
+            headerItem.lazilyAddSubItem(MENU_ID_AI_EDIT, 0, "AI-редактор AvnGram");
+            headerItem.lazilyAddSubItem(MENU_ID_COLD_ARCHIVE, 0, "В суб-архив (скрытый архив)");
+            headerItem.lazilyAddSubItem(MENU_ID_AUTODOT_EXCLUDE, 0, "Авто-точка: искл./вкл. для чата");
+            headerItem.lazilyAddSubItem(MENU_ID_VPS_MODAL, 0, "Сеть и VPS");
         } catch (Throwable ignored) {
         }
     }
