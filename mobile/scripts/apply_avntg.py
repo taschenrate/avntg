@@ -18,12 +18,105 @@ PATCHES = [
         "TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java",
         [
             (
+                "public final static int MAX_ACCOUNT_DEFAULT_COUNT = 3;",
+                "public final static int MAX_ACCOUNT_DEFAULT_COUNT = 16;",
+            ),
+            (
                 "public final static int MAX_ACCOUNT_COUNT = 4;",
                 "public final static int MAX_ACCOUNT_COUNT = 16;",
             ),
             (
                 "return hasPremiumOnAccounts() ? 5 : 3;",
                 "return MAX_ACCOUNT_COUNT;",
+            ),
+        ],
+    ),
+    (
+        "TMessagesProj/jni/tgnet/Defines.h",
+        [
+            (
+                "#define MAX_ACCOUNT_COUNT 5",
+                "#define MAX_ACCOUNT_COUNT 16",
+            ),
+        ],
+    ),
+    (
+        "TMessagesProj/jni/tgnet/ConnectionsManager.cpp",
+        [
+            (
+                """ConnectionsManager& ConnectionsManager::getInstance(int32_t instanceNum) {
+    switch (instanceNum) {
+        case 0:
+            static ConnectionsManager instance0(0);
+            return instance0;
+        case 1:
+            static ConnectionsManager instance1(1);
+            return instance1;
+        case 2:
+            static ConnectionsManager instance2(2);
+            return instance2;
+        case 3:
+            static ConnectionsManager instance3(3);
+            return instance3;
+        case 4:
+        default:
+            static ConnectionsManager instance4(4);
+            return instance4;
+    }
+}""",
+                """ConnectionsManager& ConnectionsManager::getInstance(int32_t instanceNum) {
+    switch (instanceNum) {
+        case 0:
+            static ConnectionsManager instance0(0);
+            return instance0;
+        case 1:
+            static ConnectionsManager instance1(1);
+            return instance1;
+        case 2:
+            static ConnectionsManager instance2(2);
+            return instance2;
+        case 3:
+            static ConnectionsManager instance3(3);
+            return instance3;
+        case 4:
+            static ConnectionsManager instance4(4);
+            return instance4;
+        case 5:
+            static ConnectionsManager instance5(5);
+            return instance5;
+        case 6:
+            static ConnectionsManager instance6(6);
+            return instance6;
+        case 7:
+            static ConnectionsManager instance7(7);
+            return instance7;
+        case 8:
+            static ConnectionsManager instance8(8);
+            return instance8;
+        case 9:
+            static ConnectionsManager instance9(9);
+            return instance9;
+        case 10:
+            static ConnectionsManager instance10(10);
+            return instance10;
+        case 11:
+            static ConnectionsManager instance11(11);
+            return instance11;
+        case 12:
+            static ConnectionsManager instance12(12);
+            return instance12;
+        case 13:
+            static ConnectionsManager instance13(13);
+            return instance13;
+        case 14:
+            static ConnectionsManager instance14(14);
+            return instance14;
+        case 15:
+        default:
+            static ConnectionsManager instance15(15);
+            return instance15;
+    }
+}""",
             ),
         ],
     ),
@@ -267,7 +360,7 @@ def copy_assets_and_icons(upstream: Path):
                 count += 1
         print(f"[ASSETS] Copied {count} wallpapers to {wp_dst}")
 
-    # Copy AvnTG dark-orange launcher icon PNGs
+    # Copy AvnTG dark-orange launcher icon PNGs (base + standalone adaptive icon foregrounds)
     art_dir = ROOT / "Telegram" / "Resources" / "art"
     icon_map = {
         "icon48.png": "mipmap-mdpi",
@@ -277,15 +370,66 @@ def copy_assets_and_icons(upstream: Path):
         "icon512.png": "mipmap-xxxhdpi",
     }
     res_dir = upstream / "TMessagesProj" / "src" / "main" / "res"
+    sa_res_dir = upstream / "TMessagesProj_AppStandalone" / "src" / "main" / "res"
     for src_name, mipmap_dir in icon_map.items():
         src_file = art_dir / src_name
+        if not src_file.exists():
+            continue
         target_dir = res_dir / mipmap_dir
-        if src_file.exists() and target_dir.exists():
-            for name in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_sa.png"):
-                dst = target_dir / name
-                if dst.exists():
-                    shutil.copy2(src_file, dst)
-            print(f"[ICON] Updated {mipmap_dir} from {src_name}")
+        target_dir.mkdir(parents=True, exist_ok=True)
+        for name in (
+            "ic_launcher.png",
+            "ic_launcher_round.png",
+            "icon_foreground.png",
+            "icon_foreground_round.png",
+            "icon_foreground_sa.png",
+        ):
+            shutil.copy2(src_file, target_dir / name)
+
+        sa_target_dir = sa_res_dir / mipmap_dir
+        sa_target_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src_file, sa_target_dir / "ic_launcher_sa.png")
+        for existing in sa_target_dir.glob("icon_*_launcher_sa.png"):
+            shutil.copy2(src_file, existing)
+        print(f"[ICON] Updated {mipmap_dir} (base + standalone) from {src_name}")
+
+    bg_xml = """<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#0D0D0F" />
+</shape>
+"""
+    drawable_dir = res_dir / "drawable"
+    drawable_dir.mkdir(parents=True, exist_ok=True)
+    for bg_name in ("icon_background_sa.xml", "icon_background.xml", "icon_background_round.xml"):
+        (drawable_dir / bg_name).write_text(bg_xml, encoding="utf-8")
+
+    adaptive_xml = """<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/icon_background_sa" />
+    <foreground>
+        <inset android:drawable="@mipmap/icon_foreground_sa" android:inset="8%" />
+    </foreground>
+</adaptive-icon>
+"""
+    sa_anydpi = sa_res_dir / "mipmap-anydpi-v26"
+    sa_anydpi.mkdir(parents=True, exist_ok=True)
+    (sa_anydpi / "ic_launcher_sa.xml").write_text(adaptive_xml, encoding="utf-8")
+    base_anydpi = res_dir / "mipmap-anydpi-v26"
+    base_anydpi.mkdir(parents=True, exist_ok=True)
+    (base_anydpi / "ic_launcher.xml").write_text(adaptive_xml, encoding="utf-8")
+    (base_anydpi / "ic_launcher_round.xml").write_text(adaptive_xml, encoding="utf-8")
+    print("[ICON] Updated adaptive icon XMLs (obsidian #0D0D0F + AvnTG foreground)")
+
+
+def patch_proguard_rules(upstream: Path):
+    pg = upstream / "TMessagesProj" / "proguard-rules.pro"
+    if not pg.exists():
+        return
+    keep_rule = "-keep class org.telegram.avntg.** { *; }"
+    text = pg.read_text(encoding="utf-8").replace("\r\n", "\n")
+    if keep_rule not in text:
+        pg.write_text(text.rstrip() + "\n\n" + keep_rule + "\n", encoding="utf-8")
+        print("[PROGUARD] Added keep rule for org.telegram.avntg.**")
 
 
 def patch_google_services(upstream: Path, package_id: str):
@@ -374,6 +518,7 @@ def main():
     copy_overlay_sources(upstream)
     copy_assets_and_icons(upstream)
     apply_patches(upstream)
+    patch_proguard_rules(upstream)
     patch_google_services(upstream, lock["package_id"])
     if not args.skip_singbox:
         download_sing_box_android(upstream, lock)

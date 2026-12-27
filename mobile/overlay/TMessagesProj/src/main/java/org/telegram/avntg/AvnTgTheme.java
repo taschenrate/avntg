@@ -26,77 +26,81 @@ public final class AvnTgTheme {
     }
 
     public static Integer resolveColor(int key) {
-        AvnTgConfig cfg = AvnTgConfig.get();
-        if (cfg == null || !cfg.isObsidianThemeEnabled()) {
+        try {
+            AvnTgConfig cfg = AvnTgConfig.get();
+            if (cfg == null || !cfg.isObsidianThemeEnabled()) {
+                return null;
+            }
+            boolean glass = cfg.isGlassUiEnabled();
+            int alphaPct = cfg.getGlassAlphaPercent();
+
+            if (key == Theme.key_windowBackgroundWhite || key == Theme.key_dialogBackground) {
+                return COLOR_SURFACE;
+            }
+            if (key == Theme.key_windowBackgroundGray) {
+                return COLOR_BG;
+            }
+            if (key == Theme.key_actionBarDefault) {
+                return glass ? withAlphaPercent(COLOR_BG, alphaPct) : COLOR_BG;
+            }
+            if (key == Theme.key_actionBarDefaultTitle) {
+                return COLOR_TEXT;
+            }
+            if (key == Theme.key_actionBarDefaultSubtitle) {
+                return COLOR_TEXT_MUTED;
+            }
+            if (key == Theme.key_actionBarDefaultIcon) {
+                return COLOR_ACCENT;
+            }
+            if (key == Theme.key_chats_actionBackground || key == Theme.key_chats_unreadCounter) {
+                return COLOR_ACCENT;
+            }
+            if (key == Theme.key_chats_actionPressedBackground) {
+                return COLOR_ACCENT_DARK;
+            }
+            if (key == Theme.key_chats_unreadCounterMuted) {
+                return 0xFF3A3A44;
+            }
+            if (key == Theme.key_switchTrackChecked) {
+                return COLOR_ACCENT;
+            }
+            if (key == Theme.key_windowBackgroundWhiteBlueText4
+                    || key == Theme.key_windowBackgroundWhiteBlueHeader
+                    || key == Theme.key_chat_messagePanelSend
+                    || key == Theme.key_chat_messageLinkIn) {
+                return COLOR_ACCENT;
+            }
+            if (key == Theme.key_chat_messageLinkOut) {
+                return 0xFFFF9A4D;
+            }
+            if (key == Theme.key_chat_outBubble) {
+                return glass ? withAlphaPercent(COLOR_OUT_BUBBLE, Math.max(45, alphaPct)) : COLOR_OUT_BUBBLE;
+            }
+            if (key == Theme.key_chat_outBubbleSelected) {
+                return glass ? withAlphaPercent(COLOR_OUT_BUBBLE_SELECTED, Math.max(55, alphaPct)) : COLOR_OUT_BUBBLE_SELECTED;
+            }
+            if (key == Theme.key_chat_inBubble) {
+                return glass ? withAlphaPercent(COLOR_IN_BUBBLE, Math.max(45, alphaPct)) : COLOR_IN_BUBBLE;
+            }
+            if (key == Theme.key_chat_messagePanelBackground) {
+                return glass ? withAlphaPercent(COLOR_SURFACE, alphaPct) : COLOR_SURFACE;
+            }
+            if (key == Theme.key_listSelector) {
+                return COLOR_LIST_SELECTOR;
+            }
+            if (key == Theme.key_divider) {
+                return COLOR_DIVIDER;
+            }
+            if (key == Theme.key_windowBackgroundWhiteBlackText || key == Theme.key_chats_name) {
+                return COLOR_TEXT;
+            }
+            if (key == Theme.key_windowBackgroundWhiteGrayText || key == Theme.key_chats_message) {
+                return COLOR_TEXT_MUTED;
+            }
+            return null;
+        } catch (Throwable ignored) {
             return null;
         }
-        boolean glass = cfg.isGlassUiEnabled();
-        int alphaPct = cfg.getGlassAlphaPercent();
-
-        if (key == Theme.key_windowBackgroundWhite || key == Theme.key_dialogBackground) {
-            return COLOR_SURFACE;
-        }
-        if (key == Theme.key_windowBackgroundGray) {
-            return COLOR_BG;
-        }
-        if (key == Theme.key_actionBarDefault) {
-            return glass ? withAlphaPercent(COLOR_BG, alphaPct) : COLOR_BG;
-        }
-        if (key == Theme.key_actionBarDefaultTitle) {
-            return COLOR_TEXT;
-        }
-        if (key == Theme.key_actionBarDefaultSubtitle) {
-            return COLOR_TEXT_MUTED;
-        }
-        if (key == Theme.key_actionBarDefaultIcon) {
-            return COLOR_ACCENT;
-        }
-        if (key == Theme.key_chats_actionBackground || key == Theme.key_chats_unreadCounter) {
-            return COLOR_ACCENT;
-        }
-        if (key == Theme.key_chats_actionPressedBackground) {
-            return COLOR_ACCENT_DARK;
-        }
-        if (key == Theme.key_chats_unreadCounterMuted) {
-            return 0xFF3A3A44;
-        }
-        if (key == Theme.key_switchTrackChecked) {
-            return COLOR_ACCENT;
-        }
-        if (key == Theme.key_windowBackgroundWhiteBlueText4
-                || key == Theme.key_windowBackgroundWhiteBlueHeader
-                || key == Theme.key_chat_messagePanelSend
-                || key == Theme.key_chat_messageLinkIn) {
-            return COLOR_ACCENT;
-        }
-        if (key == Theme.key_chat_messageLinkOut) {
-            return 0xFFFF9A4D;
-        }
-        if (key == Theme.key_chat_outBubble) {
-            return glass ? withAlphaPercent(COLOR_OUT_BUBBLE, Math.max(45, alphaPct)) : COLOR_OUT_BUBBLE;
-        }
-        if (key == Theme.key_chat_outBubbleSelected) {
-            return glass ? withAlphaPercent(COLOR_OUT_BUBBLE_SELECTED, Math.max(55, alphaPct)) : COLOR_OUT_BUBBLE_SELECTED;
-        }
-        if (key == Theme.key_chat_inBubble) {
-            return glass ? withAlphaPercent(COLOR_IN_BUBBLE, Math.max(45, alphaPct)) : COLOR_IN_BUBBLE;
-        }
-        if (key == Theme.key_chat_messagePanelBackground) {
-            return glass ? withAlphaPercent(COLOR_SURFACE, alphaPct) : COLOR_SURFACE;
-        }
-        if (key == Theme.key_listSelector) {
-            return COLOR_LIST_SELECTOR;
-        }
-        if (key == Theme.key_divider) {
-            return COLOR_DIVIDER;
-        }
-        if (key == Theme.key_windowBackgroundWhiteBlackText || key == Theme.key_chats_name) {
-            return COLOR_TEXT;
-        }
-        if (key == Theme.key_windowBackgroundWhiteGrayText || key == Theme.key_chats_message) {
-            return COLOR_TEXT_MUTED;
-        }
-        return null;
     }
 
     public static void applyDarkThemeIfFirstRun() {
@@ -104,16 +108,18 @@ public final class AvnTgTheme {
         if (cfg == null || !cfg.isObsidianThemeEnabled() || cfg.isDarkAppliedOnce()) {
             return;
         }
-        try {
-            Theme.ThemeInfo night = Theme.getTheme("Dark Blue");
-            if (night == null) {
-                night = Theme.getTheme("Night");
+        cfg.setDarkAppliedOnce(true);
+        org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
+            try {
+                Theme.ThemeInfo night = Theme.getTheme("Dark Blue");
+                if (night == null) {
+                    night = Theme.getTheme("Night");
+                }
+                if (night != null) {
+                    Theme.applyTheme(night, true, true);
+                }
+            } catch (Throwable ignored) {
             }
-            if (night != null) {
-                Theme.applyTheme(night, true, true);
-            }
-            cfg.setDarkAppliedOnce(true);
-        } catch (Throwable ignored) {
-        }
+        });
     }
 }

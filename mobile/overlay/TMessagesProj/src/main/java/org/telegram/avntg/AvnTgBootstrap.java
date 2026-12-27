@@ -27,17 +27,25 @@ public final class AvnTgBootstrap {
         if (context == null) {
             return;
         }
-        AvnTgConfig.init(context);
-        AvnTgVpsManager.get().init(context);
+        try {
+            AvnTgConfig.init(context);
+            AvnTgVpsManager.get().init(context);
+        } catch (Throwable t) {
+            android.util.Log.e("AvnTg", "onAppInit error", t);
+        }
     }
 
     public static void onActivityResume(Activity activity) {
         if (activity == null) {
             return;
         }
-        AvnTgConfig.init(activity);
-        AvnTgVpsManager.get().setCurrentActivity(activity);
-        AvnTgTheme.applyDarkThemeIfFirstRun();
+        try {
+            AvnTgConfig.init(activity);
+            AvnTgVpsManager.get().setCurrentActivity(activity);
+            AvnTgTheme.applyDarkThemeIfFirstRun();
+        } catch (Throwable t) {
+            android.util.Log.e("AvnTg", "onActivityResume error", t);
+        }
     }
 
     public static String formatUserName(TLRPC.User user, String baseName) {
