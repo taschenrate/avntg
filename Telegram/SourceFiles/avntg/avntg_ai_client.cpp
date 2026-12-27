@@ -120,7 +120,7 @@ void AiClient::requestTransform(
 	const auto apiKey = settings.aiApiKey();
 	if (apiKey.isEmpty()) {
 		if (onError) {
-			onError(u"API-ключ не указан в настройках AvnTG."_q);
+			onError(u"API-ключ не указан в настройках AvnGram."_q);
 		}
 		return;
 	}

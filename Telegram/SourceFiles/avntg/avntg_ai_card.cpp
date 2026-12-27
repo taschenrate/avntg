@@ -143,7 +143,7 @@ void AiAssistantCard::togglePanel(const QString &currentDraft) {
 	if (_currentDraft.trimmed().isEmpty()) {
 		_editor->setText(QString());
 		setStatus(Settings::instance().aiApiKey().isEmpty()
-			? u"Укажите API-ключ в Настройках AvnTG"_q
+			? u"Укажите API-ключ в Настройках AvnGram"_q
 			: u"Введите текст сообщения для AI"_q);
 		return;
 	}
@@ -227,7 +227,7 @@ void AiAssistantCard::triggerRequest(bool force) {
 				StripTrailingSinglePeriod(_currentDraft.toStdString()))
 			: _currentDraft;
 		_editor->setText(preview);
-		setStatus(u"Укажите API-ключ в Настройках AvnTG"_q);
+		setStatus(u"Укажите API-ключ в Настройках AvnGram"_q);
 		setCardShown(true);
 		updateConfigureButton();
 		layoutControls();

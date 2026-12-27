@@ -79,7 +79,7 @@ const std::vector<ItemDef> &AllItems() {
 		{ u"search"_q, u"Поиск"_q, &st::menuIconSearch },
 		{ u"ghost"_q, u"Режим призрака"_q, &st::menuIconStealth },
 		{ u"streamer"_q, u"Режим стримера"_q, &st::menuIconLock },
-		{ u"avntg"_q, u"Настройки AvnTG"_q, &st::menuIconPalette },
+		{ u"avntg"_q, u"Настройки AvnGram"_q, &st::menuIconPalette },
 		{ u"vps"_q, u"Сеть и VPS"_q, &st::menuIconNetwork },
 		{ u"settings"_q, u"Настройки"_q, &st::menuIconSettings },
 		{ u"night"_q, u"Ночной режим"_q, &st::menuIconNightMode },

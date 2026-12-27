@@ -6192,6 +6192,7 @@ void HistoryWidget::send(Api::SendOptions options, bool withAiStyle) {
 	auto textWithTags = _field->getTextWithAppliedMarkdown();
 	const auto trimmed = textWithTags.text.trimmed();
 	if (AvnTg::Settings::instance().aiAutoDotOnSend()
+		&& !AvnTg::Settings::instance().isAutoDotExcluded(_history->peer->id.value)
 		&& !trimmed.isEmpty()
 		&& !trimmed.startsWith('/')) {
 		textWithTags.text = QString::fromStdString(

@@ -88,7 +88,7 @@ void ShowMenu(
 
 	if (AvnTg::IsLocalAutoFilterId(id)) {
 		addAction(
-			u"Настройки AvnTG"_q,
+			u"Настройки AvnGram"_q,
 			[=] { controller->showSettings(Settings::AvnTgId()); },
 			&st::menuIconManage);
 		MarkAsReadMenu::AddChatListAction(

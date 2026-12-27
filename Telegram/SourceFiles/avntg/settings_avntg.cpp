@@ -21,7 +21,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/application.h"
 #include "core/core_settings.h"
 #include "core/file_utilities.h"
+#include "data/data_peer.h"
+#include "data/data_session.h"
 #include "lang/lang_keys.h"
+#include "main/main_session.h"
 #include "settings/sections/settings_main.h"
 #include "settings/settings_builder.h"
 #include "ui/boxes/confirm_box.h"
@@ -119,6 +122,64 @@ Ui::SettingsButton *AddToggle(
 [[nodiscard]] QString ColdArchiveCountLabel() {
 	const auto count = int(::AvnTg::Settings::instance().frozenPeers().size());
 	return (count == 0) ? u"0 чатов"_q : QString::number(count);
+}
+
+[[nodiscard]] QString AutoDotExclusionsCountLabel() {
+	const auto count = int(::AvnTg::Settings::instance().autoDotExcludedPeers().size());
+	return (count == 0) ? u"Нет"_q : QString::number(count);
+}
+
+void ShowAutoDotExclusionsBox(not_null<Window::SessionController*> controller) {
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+		box->setTitle(rpl::single(u"Исключения авто-точки"_q));
+		box->setWidth(st::boxWideWidth);
+
+		const auto container = box->verticalLayout();
+		const auto rebuild = std::make_shared<Fn<void()>>();
+		*rebuild = [=] {
+			container->clear();
+			const auto &excluded = ::AvnTg::Settings::instance().autoDotExcludedPeers();
+			if (excluded.empty()) {
+				container->add(
+					object_ptr<Ui::FlatLabel>(
+						container,
+						u"Нет исключённых чатов.\nПКМ по чату → «Отключить авто-точку в чате»."_q,
+						st::boxLabel),
+					st::boxPadding);
+			} else {
+				for (const auto rawId : excluded) {
+					const auto peer = controller->session().data().peer(PeerId(rawId));
+					const auto title = peer->name().isEmpty()
+						? u"Чат #%1"_q.arg(rawId)
+						: peer->name();
+					const auto row = container->add(
+						object_ptr<Ui::SettingsButton>(
+							container,
+							rpl::single(title + u"  ·  Удалить"_q),
+							st::settingsButton));
+					row->setClickedCallback([=] {
+						::AvnTg::Settings::instance().setAutoDotExcluded(rawId, false);
+						controller->showToast(u"Чат убран из исключений авто-точки"_q);
+						if (rebuild && *rebuild) {
+							(*rebuild)();
+						}
+					});
+				}
+			}
+		};
+		(*rebuild)();
+
+		if (!::AvnTg::Settings::instance().autoDotExcludedPeers().empty()) {
+			box->addLeftButton(rpl::single(u"Очистить все"_q), [=] {
+				::AvnTg::Settings::instance().clearAutoDotExclusions();
+				controller->showToast(u"Список исключений авто-точки очищен"_q);
+				if (rebuild && *rebuild) {
+					(*rebuild)();
+				}
+			});
+		}
+		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
+	}));
 }
 
 void ShowAiCredentialsBox(not_null<Window::SessionController*> controller) {
@@ -248,6 +309,16 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 		ReactiveFlag([](const auto &s) { return s.aiAutoDotOnSend(); }),
 		[] { return ::AvnTg::Settings::instance().aiAutoDotOnSend(); },
 		[](bool value) { ::AvnTg::Settings::instance().setAiAutoDotOnSend(value); });
+	builder.addButton({
+		.id = u"avntg/ai/autodot_exclusions"_q,
+		.title = rpl::single(u"Исключения авто-точки"_q),
+		.icon = { &st::menuIconStealth },
+		.label = rpl::single(rpl::empty) | rpl::then(
+			::AvnTg::Settings::instance().aiChanged()
+		) | rpl::map([] { return AutoDotExclusionsCountLabel(); }),
+		.onClick = [=] { ShowAutoDotExclusionsBox(controller); },
+		.keywords = { u"авто-точка"_q, u"исключения"_q, u"чаты"_q },
+	});
 	AddToggle(
 		builder,
 		u"avntg/ai/enabled"_q,
@@ -569,7 +640,7 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 		ReactiveFlag([](const auto &s) { return s.ghostMode(); }));
 	builder.addSkip();
 	builder.addDividerText(rpl::single(
-		u"При действиях, которые раскрывают активность (отправка, прочтение, реакция), AvnTG покажет предупреждение с точным списком того, что станет видно."_q));
+		u"При действиях, которые раскрывают активность (отправка, прочтение, реакция), AvnGram покажет предупреждение с точным списком того, что станет видно."_q));
 
 	builder.addSkip();
 	builder.addSubsectionTitle({
@@ -838,7 +909,7 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 		.onClick = [=] {
 			FileDialog::GetWritePath(
 				container,
-				u"Экспорт конфигурации AvnTG"_q,
+				u"Экспорт конфигурации AvnGram"_q,
 				u"JSON (*.json)"_q,
 				u"avntg_config.json"_q,
 				crl::guard(container, [=](QString &&path) {
@@ -858,7 +929,7 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 		.onClick = [=] {
 			FileDialog::GetOpenPath(
 				container,
-				u"Импорт конфигурации AvnTG"_q,
+				u"Импорт конфигурации AvnGram"_q,
 				u"JSON (*.json)"_q,
 				crl::guard(container, [=](FileDialog::OpenResult &&result) {
 					if (result.paths.isEmpty()) {
@@ -877,15 +948,15 @@ const SectionBuildMethod kAvnTgSection = BuildHelper::Build([](SectionBuilder &b
 	});
 	builder.addButton({
 		.id = u"avntg/config/reset"_q,
-		.title = rpl::single(u"Сбросить настройки AvnTG"_q),
+		.title = rpl::single(u"Сбросить настройки AvnGram"_q),
 		.icon = { &st::menuIconRestore },
 		.onClick = [=] {
 			controller->show(Ui::MakeConfirmBox({
-				.text = u"Сбросить все настройки AvnTG к значениям по умолчанию? API-ключ AI сохранится."_q,
+				.text = u"Сбросить все настройки AvnGram к значениям по умолчанию? API-ключ AI сохранится."_q,
 				.confirmed = [=](Fn<void()> close) {
 					::AvnTg::Settings::instance().resetToDefaults();
 					::AvnTg::Ghost::ResetSessionWarnings();
-					controller->showToast(u"Настройки AvnTG сброшены"_q);
+					controller->showToast(u"Настройки AvnGram сброшены"_q);
 					close();
 				},
 				.confirmText = rpl::single(u"Сбросить"_q),
@@ -902,7 +973,7 @@ void AddAvnTgBackgroundControls(Builder::SectionBuilder &builder) {
 	const auto controller = builder.controller();
 	builder.addSubsectionTitle({
 		.id = u"avntg/bg"_q,
-		.title = rpl::single(u"Фон чатов AvnTG — Анимация и Обои"_q),
+		.title = rpl::single(u"Фон чатов AvnGram — Анимация и Обои"_q),
 		.keywords = { u"фон"_q, u"обои"_q, u"анимация"_q, u"терминал"_q, u"matrix"_q, u"логи"_q },
 	});
 	builder.addButton({
@@ -924,7 +995,7 @@ void AddAvnTgBackgroundControls(Builder::SectionBuilder &builder) {
 			static const auto kLabels = std::vector<QString>{
 				u"Живые видео-обои (21)"_q,
 				u"Анимированный (процедурный)"_q,
-				u"Статические обои AvnTG (20)"_q,
+				u"Статические обои AvnGram (20)"_q,
 				u"Стандартный фон темы Telegram"_q,
 			};
 			const auto cur = ::AvnTg::Settings::instance().bgMode();
@@ -1089,7 +1160,7 @@ void AddAvnTgBackgroundControls(Builder::SectionBuilder &builder) {
 				}
 			}
 			controller->show(Box(SingleChoiceBox, SingleChoiceBoxArgs{
-				.title = rpl::single(u"Статические обои AvnTG"_q),
+				.title = rpl::single(u"Статические обои AvnGram"_q),
 				.options = labels,
 				.initialSelection = idx,
 				.callback = [=](int selected) {
@@ -1304,7 +1375,7 @@ void AddAvnTgGlassControls(Builder::SectionBuilder &builder) {
 	});
 	builder.addSkip();
 	builder.addDividerText(rpl::single(
-		u"Эффект матового тёмного стекла с янтарными гранями работает поверх статических и анимированных фонов AvnTG без артефактов прозрачности Windows."_q));
+		u"Эффект матового тёмного стекла с янтарными гранями работает поверх статических и анимированных фонов AvnGram без артефактов прозрачности Windows."_q));
 }
 
 Type AvnTgId() {
@@ -1319,7 +1390,7 @@ AvnTg::AvnTg(
 }
 
 rpl::producer<QString> AvnTg::title() {
-	return rpl::single(u"Настройки AvnTG"_q);
+	return rpl::single(u"Настройки AvnGram"_q);
 }
 
 void AvnTg::setupContent() {

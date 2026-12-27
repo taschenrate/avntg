@@ -934,7 +934,7 @@ void MainMenu::setupMenu() {
 		::AvnTg::Vps::ShowSetupModal(controller);
 	});
 	addAction(
-		rpl::single(u"Настройки AvnTG"_q),
+		rpl::single(u"Настройки AvnGram"_q),
 		{ &st::menuIconManage }
 	)->setClickedCallback([=] {
 		controller->showSettings(Settings::AvnTgId());

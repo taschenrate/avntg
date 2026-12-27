@@ -357,7 +357,7 @@ not_null<Ui::RpWidget*> AddPdfHeader(
 		p.setPen(QColor(255, 165, 100));
 		p.setFont(st::normalFont);
 		const auto sub = (state->pages > 0)
-			? u"%1 стр. • AvnTG PDF"_q.arg(state->pages)
+			? u"%1 стр. • AvnGram PDF"_q.arg(state->pages)
 			: u"Загрузка PDF..."_q;
 		p.drawText(QRect(18, 32, textWidth, 18), Qt::AlignVCenter | Qt::AlignLeft, sub);
 	}, header->lifetime());

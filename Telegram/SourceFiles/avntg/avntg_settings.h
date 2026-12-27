@@ -243,6 +243,12 @@ public:
 	[[nodiscard]] bool aiAutoDotOnSend() const;
 	void setAiAutoDotOnSend(bool value);
 
+	[[nodiscard]] const base::flat_set<uint64> &autoDotExcludedPeers() const;
+	[[nodiscard]] bool isAutoDotExcluded(uint64 peerId) const;
+	void setAutoDotExcluded(uint64 peerId, bool excluded);
+	bool toggleAutoDotExcluded(uint64 peerId);
+	void clearAutoDotExclusions();
+
 	[[nodiscard]] QString aiActiveThemeId() const;
 	void setAiActiveThemeId(const QString &themeId);
 
@@ -367,6 +373,7 @@ private:
 	QString _aiApiKey;
 	int _aiDebounceMs = 500;
 	bool _aiAutoDotOnSend = true;
+	base::flat_set<uint64> _autoDotExcludedPeers;
 	QString _aiActiveThemeId = u"punctuation"_q;
 	std::vector<AiTheme> _aiThemes;
 

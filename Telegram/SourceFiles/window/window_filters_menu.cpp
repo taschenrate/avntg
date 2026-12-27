@@ -892,7 +892,7 @@ void FiltersMenu::showMenu(QPoint position, FilterId id) {
 	const auto addAction = Ui::Menu::CreateAddActionCallback(_popupMenu);
 	if (AvnTg::IsLocalAutoFilterId(id)) {
 		addAction(
-			u"Настройки AvnTG"_q,
+			u"Настройки AvnGram"_q,
 			crl::guard(&_outer, [=] { _session->showSettings(Settings::AvnTgId()); }),
 			&st::menuIconManage);
 

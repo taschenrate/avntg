@@ -366,6 +366,33 @@ void BuildSectionButtons(SectionBuilder &builder) {
 	const auto controller = builder.controller();
 	const auto showOther = builder.showOther();
 
+	builder.addSubsectionTitle({
+		.id = u"main/avngram-header"_q,
+		.title = rpl::single(u"AvnGram"_q),
+	});
+	builder.addSectionButton({
+		.title = rpl::single(u"Настройки AvnGram"_q),
+		.targetSection = AvnTgId(),
+		.icon = { &st::menuIconPalette },
+		.keywords = {
+			u"avngram"_q,
+			u"avntg"_q,
+			u"ghost"_q,
+			u"streamer"_q,
+			u"ai"_q,
+			u"archive"_q,
+			u"vps"_q,
+			u"glass"_q,
+		},
+	});
+	builder.addSkip();
+	builder.addDivider();
+	builder.addSkip();
+	builder.addSubsectionTitle({
+		.id = u"main/telegram-header"_q,
+		.title = rpl::single(u"Настройки Telegram"_q),
+	});
+
 	if (!session->supportMode()) {
 		builder.addButton({
 			.title = tr::lng_settings_my_account(),
@@ -438,13 +465,6 @@ void BuildSectionButtons(SectionBuilder &builder) {
 		.targetSection = AdvancedId(),
 		.icon = { &st::menuIconManage },
 		.keywords = { u"performance"_q, u"proxy"_q, u"experimental"_q },
-	});
-
-	builder.addSectionButton({
-		.title = rpl::single(u"Настройки AvnTG"_q),
-		.targetSection = AvnTgId(),
-		.icon = { &st::menuIconManage },
-		.keywords = { u"avntg"_q, u"ghost"_q, u"streamer"_q, u"ai"_q, u"archive"_q },
 	});
 
 	builder.addSectionButton({

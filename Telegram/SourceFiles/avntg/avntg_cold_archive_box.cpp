@@ -147,7 +147,7 @@ protected:
 			[=] {
 				Settings::instance().setColdArchiveHidden(true);
 				_controller->showToast(
-					u"Суб-архив скрыт. Вернуть можно в Настройках AvnTG."_q);
+					u"Суб-архив скрыт. Вернуть можно в Настройках AvnGram."_q);
 			},
 			&st::menuIconStealth);
 		_menu->popup(e->globalPos());

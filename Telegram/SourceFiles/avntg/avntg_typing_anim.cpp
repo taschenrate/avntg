@@ -82,13 +82,13 @@ constexpr auto kColorMono = 4;
 
 [[nodiscard]] QString ColorModeName(int mode) {
 	switch (mode) {
-	case kColorAccent: return u"Акцент AvnTG (#ff6b00)"_q;
+	case kColorAccent: return u"Акцент AvnGram (#ff6b00)"_q;
 	case kColorRainbow: return u"Радуга"_q;
 	case kColorCyan: return u"Неон Cyan"_q;
 	case kColorRose: return u"Розовый"_q;
 	case kColorMono: return u"Монохром"_q;
 	}
-	return u"Акцент AvnTG (#ff6b00)"_q;
+	return u"Акцент AvnGram (#ff6b00)"_q;
 }
 
 [[nodiscard]] QColor ResolveColor(int mode, float huePhase, bool erase) {

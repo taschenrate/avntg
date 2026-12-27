@@ -917,6 +917,22 @@ void Filler::addToggleArchive() {
 			AvnTg::ToggleHistoryFrozen(show, history, !isFrozen);
 		},
 		isFrozen ? &st::menuIconUnarchive : &st::menuIconArchive);
+
+	const auto autoDotExcluded = AvnTg::Settings::instance().isAutoDotExcluded(peer->id.value);
+	if (AvnTg::Settings::instance().aiAutoDotOnSend() || autoDotExcluded) {
+		const auto rawPeerId = peer->id.value;
+		_addAction(
+			autoDotExcluded
+				? u"Включить авто-точку в чате"_q
+				: u"Отключить авто-точку в чате"_q,
+			[show = _controller->uiShow(), rawPeerId] {
+				const auto nowExcluded = AvnTg::Settings::instance().toggleAutoDotExcluded(rawPeerId);
+				show->showToast(nowExcluded
+					? u"Авто-точка отключена для этого чата"_q
+					: u"Авто-точка снова включена для этого чата"_q);
+			},
+			&st::menuIconEdit);
+	}
 }
 
 void Filler::addClearHistory() {

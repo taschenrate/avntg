@@ -1,4 +1,4 @@
-name: AvnTG Windows Release
+name: AvnGram Windows Release
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ on:
 
 jobs:
   build-win64:
-    name: Build AvnTG (Windows x64 Release)
+    name: Build AvnGram (Windows x64 Release)
     runs-on: windows-latest
 
     env:
@@ -66,7 +66,7 @@ jobs:
           echo "$SDK" >> CACHE_KEY.txt
           echo "CACHE_KEY=$(sha256sum CACHE_KEY.txt | awk '{ print $1 }')" >> $GITHUB_ENV
           git config --global user.email "ci@avntg.local"
-          git config --global user.name "AvnTG CI"
+          git config --global user.name "AvnGram CI"
 
       - uses: Eden-CI/msvc-dev-cmd@master
         name: Native Tools Command Prompt (x64).
@@ -140,7 +140,7 @@ jobs:
           }
           exit 0
 
-      - name: Configure and build AvnTG Release x64.
+      - name: Configure and build AvnGram Release x64.
         env:
           SECRET_API_ID: ${{ secrets.TDESKTOP_API_ID }}
           SECRET_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
@@ -173,13 +173,13 @@ jobs:
             if errorlevel 1 exit /b 1
           )
 
-      - name: Package portable AvnTG.exe.
+      - name: Package portable AvnGram.exe.
         shell: pwsh
         run: |
           $outDir = Join-Path $env:TBUILD "$($env:REPO_NAME)\out\Release"
-          $distDir = Join-Path $env:GITHUB_WORKSPACE "dist\AvnTG"
+          $distDir = Join-Path $env:GITHUB_WORKSPACE "dist\AvnGram"
           New-Item -ItemType Directory -Force -Path $distDir | Out-Null
-          Copy-Item (Join-Path $outDir "Telegram.exe") (Join-Path $distDir "AvnTG.exe")
+          Copy-Item (Join-Path $outDir "Telegram.exe") (Join-Path $distDir "AvnGram.exe")
           $modulesDir = Join-Path $outDir "modules"
           if (Test-Path $modulesDir) {
             Copy-Item $modulesDir (Join-Path $distDir "modules") -Recurse
@@ -188,11 +188,16 @@ jobs:
           if (Test-Path $wallpapersDir) {
             Copy-Item $wallpapersDir (Join-Path $distDir "avntg_wallpapers") -Recurse
           }
-          Compress-Archive -Path "$distDir\*" -DestinationPath (Join-Path $env:GITHUB_WORKSPACE "AvnTG-win64-portable.zip") -Force
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE "AvnGram-win64-portable.zip"
+          Compress-Archive -Path "$distDir\*" -DestinationPath $zipPath -Force
+          $hash = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLower()
+          "$hash  AvnGram-win64-portable.zip" | Set-Content -Path (Join-Path $env:GITHUB_WORKSPACE "SHA256SUMS-win64.txt") -Encoding ascii
 
-      - name: Upload AvnTG-win64-portable.zip.
+      - name: Upload AvnGram-win64-portable.zip.
         uses: actions/upload-artifact@v7
         with:
-          name: AvnTG-win64-portable
-          path: AvnTG-win64-portable.zip
+          name: AvnGram-win64-portable
+          path: |
+            AvnGram-win64-portable.zip
+            SHA256SUMS-win64.txt
           retention-days: 30

@@ -347,6 +347,15 @@ void Settings::load() {
 			kMinDebounceMs,
 			kMaxDebounceMs);
 		_aiAutoDotOnSend = ai.value(u"autoDotOnSend"_q).toBool(true);
+		_autoDotExcludedPeers.clear();
+		for (const auto &v : ai.value(u"autoDotExcludedPeers"_q).toArray()) {
+			const auto idStr = v.toString();
+			auto ok = false;
+			const auto id = idStr.toULongLong(&ok);
+			if (ok && id > 0) {
+				_autoDotExcludedPeers.insert(id);
+			}
+		}
 		_aiActiveThemeId = ai.value(u"activeThemeId"_q).toString(_aiActiveThemeId);
 		const auto themesObj = ai.value(u"themes"_q).toObject();
 		for (auto &theme : _aiThemes) {
@@ -470,6 +479,11 @@ void Settings::save() const {
 	archive.insert(u"frozenPeers"_q, frozenArray);
 	root.insert(u"coldArchive"_q, archive);
 
+	auto autoDotExcludedArray = QJsonArray();
+	for (const auto id : _autoDotExcludedPeers) {
+		autoDotExcludedArray.push_back(QString::number(id));
+	}
+
 	auto ai = QJsonObject();
 	ai.insert(u"enabled"_q, _aiEnabled);
 	ai.insert(u"provider"_q, _aiProvider);
@@ -477,6 +491,7 @@ void Settings::save() const {
 	ai.insert(u"model"_q, _aiModel);
 	ai.insert(u"debounceMs"_q, _aiDebounceMs);
 	ai.insert(u"autoDotOnSend"_q, _aiAutoDotOnSend);
+	ai.insert(u"autoDotExcludedPeers"_q, autoDotExcludedArray);
 	ai.insert(u"activeThemeId"_q, _aiActiveThemeId);
 	ai.insert(u"themes"_q, SerializeThemes(_aiThemes));
 	root.insert(u"ai"_q, ai);
@@ -1316,6 +1331,45 @@ void Settings::setAiAutoDotOnSend(bool value) {
 	_changes.fire({});
 }
 
+const base::flat_set<uint64> &Settings::autoDotExcludedPeers() const {
+	return _autoDotExcludedPeers;
+}
+
+bool Settings::isAutoDotExcluded(uint64 peerId) const {
+	return peerId != 0 && _autoDotExcludedPeers.contains(peerId);
+}
+
+void Settings::setAutoDotExcluded(uint64 peerId, bool excluded) {
+	if (!peerId) {
+		return;
+	}
+	const auto changed = excluded
+		? _autoDotExcludedPeers.insert(peerId).second
+		: _autoDotExcludedPeers.remove(peerId);
+	if (!changed) {
+		return;
+	}
+	save();
+	_aiChanged.fire({});
+	_changes.fire({});
+}
+
+bool Settings::toggleAutoDotExcluded(uint64 peerId) {
+	const auto next = !isAutoDotExcluded(peerId);
+	setAutoDotExcluded(peerId, next);
+	return next;
+}
+
+void Settings::clearAutoDotExclusions() {
+	if (_autoDotExcludedPeers.empty()) {
+		return;
+	}
+	_autoDotExcludedPeers.clear();
+	save();
+	_aiChanged.fire({});
+	_changes.fire({});
+}
+
 QString Settings::aiActiveThemeId() const {
 	return _aiActiveThemeId;
 }
@@ -1408,7 +1462,7 @@ bool Settings::importConfigFromFile(
 	auto doc = QJsonDocument::fromJson(raw);
 	if (!doc.isObject()) {
 		if (errorOut) {
-			*errorOut = u"Файл не является корректным JSON-конфигом AvnTG."_q;
+			*errorOut = u"Файл не является корректным JSON-конфигом AvnGram."_q;
 		}
 		return false;
 	}
@@ -1514,6 +1568,7 @@ void Settings::resetToDefaults() {
 	_aiModel = u"gemini-2.0-flash"_q;
 	_aiDebounceMs = kDefaultDebounceMs;
 	_aiAutoDotOnSend = true;
+	_autoDotExcludedPeers.clear();
 	_aiActiveThemeId = u"punctuation"_q;
 	_aiThemes = DefaultAiThemes();
 

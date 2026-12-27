@@ -977,7 +977,7 @@ void MainWindow::updateTitle() {
 		return;
 	}
 	if (AvnTg::Settings::instance().streamerMode()) {
-		setDialogTitle(u"AvnTG"_q, nullptr);
+		setDialogTitle(u"AvnGram"_q, nullptr);
 		return;
 	}
 
@@ -1004,7 +1004,7 @@ void MainWindow::updateTitle() {
 	const auto key = session ? session->activeChatCurrent() : Dialogs::Key();
 	const auto thread = key ? key.thread() : nullptr;
 	if (!thread || settings.hideChatName) {
-		const auto title = user.isEmpty() ? u"AvnTG"_q : user;
+		const auto title = user.isEmpty() ? u"AvnGram"_q : user;
 		setDialogTitle(title + added + suffix, thread);
 		return;
 	}

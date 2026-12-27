@@ -88,7 +88,7 @@ const std::vector<WallpaperOption> &StaticWallpapers() {
 		{ u"02_obsidian_ember_mist"_q, u"02_obsidian_ember_mist.jpg"_q, u"02. Obsidian Ember Mist"_q, u"02. Ember Mist"_q },
 		{ u"03_neon_topographic"_q, u"03_neon_topographic.jpg"_q, u"03. Neon Topographic Lines"_q, u"03. Topographic"_q },
 		{ u"04_obsidian_crystal"_q, u"04_obsidian_crystal.jpg"_q, u"04. Faceted Obsidian Crystal"_q, u"04. Crystal"_q },
-		{ u"05_subtle_pattern"_q, u"05_subtle_pattern.jpg"_q, u"05. AvnTG Subtle Pattern"_q, u"05. Subtle Pattern"_q },
+		{ u"05_subtle_pattern"_q, u"05_subtle_pattern.jpg"_q, u"05. AvnGram Subtle Pattern"_q, u"05. Subtle Pattern"_q },
 		{ u"06_carbon_aurora"_q, u"06_carbon_aurora.jpg"_q, u"06. Dark Carbon & Amber Aurora"_q, u"06. Carbon Aurora"_q },
 		{ u"07_dark_orange_eclipse"_q, u"07_dark_orange_eclipse.jpg"_q, u"07. Dark Orange Eclipse"_q, u"07. Eclipse"_q },
 		{ u"08_amber_terminal_rain"_q, u"08_amber_terminal_rain.jpg"_q, u"08. Amber Terminal Rain"_q, u"08. Terminal Rain"_q },
