@@ -135,6 +135,12 @@ public class AvnTgMobileLogicTest {
                 "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4",
                 "sha256 1234");
 
+        // 9. Accounts & accent presets
+        eq(AvnTgLogic.MAX_ACCOUNTS, 32, "max accounts 32");
+        eq(AvnTgLogic.ACCENT_COLORS.length, 6, "6 accent colors");
+        eq(AvnTgLogic.getAccentColor(0), 0xFFFF6B00, "default accent orange");
+        eq(AvnTgLogic.getAccentName(3), "Ледяной циан", "accent name 3");
+
         System.out.println("AvnTgMobileLogicTest: " + passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);

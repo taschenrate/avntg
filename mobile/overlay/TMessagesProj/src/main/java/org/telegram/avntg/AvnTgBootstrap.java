@@ -2,9 +2,13 @@ package org.telegram.avntg;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Typeface;
+import android.view.Gravity;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
@@ -19,6 +23,7 @@ public final class AvnTgBootstrap {
     public static final int MENU_ID_AI_EDIT = 9901;
     public static final int MENU_ID_COLD_ARCHIVE = 9902;
     public static final int MENU_ID_VPS_MODAL = 9903;
+    public static final int MENU_ID_AUTODOT_EXCLUDE = 9904;
 
     private AvnTgBootstrap() {
     }
@@ -31,7 +36,7 @@ public final class AvnTgBootstrap {
             AvnTgConfig.init(context);
             AvnTgVpsManager.get().init(context);
         } catch (Throwable t) {
-            android.util.Log.e("AvnTg", "onAppInit error", t);
+            android.util.Log.e("AvnGram", "onAppInit error", t);
         }
     }
 
@@ -44,7 +49,7 @@ public final class AvnTgBootstrap {
             AvnTgVpsManager.get().setCurrentActivity(activity);
             AvnTgTheme.applyDarkThemeIfFirstRun();
         } catch (Throwable t) {
-            android.util.Log.e("AvnTg", "onActivityResume error", t);
+            android.util.Log.e("AvnGram", "onActivityResume error", t);
         }
     }
 
@@ -111,6 +116,40 @@ public final class AvnTgBootstrap {
         return out;
     }
 
+    public static void attachColdArchiveBarIfArchive(BaseFragment fragment, FrameLayout contentView, int folderId) {
+        if (fragment == null || contentView == null || folderId != 1) {
+            return;
+        }
+        try {
+            AvnTgConfig cfg = AvnTgConfig.get();
+            if (cfg == null || cfg.isColdArchiveHidden() || !AvnTgLogic.canShowArchive(cfg.getStreamerPolicy())) {
+                return;
+            }
+            Context ctx = contentView.getContext();
+            TextView pill = new TextView(ctx);
+            int count = AvnTgColdArchive.getFrozenCount();
+            pill.setText(count > 0 ? ("Суб-архив · " + count) : "Суб-архив");
+            pill.setTextColor(AvnTgTheme.COLOR_TEXT);
+            pill.setTextSize(13.5f);
+            pill.setTypeface(Typeface.DEFAULT_BOLD);
+            pill.setGravity(Gravity.CENTER);
+            pill.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(10), AndroidUtilities.dp(20), AndroidUtilities.dp(10));
+            pill.setBackground(AvnTgTheme.makeGlassDrawable(
+                    AvnTgTheme.COLOR_GLASS_SURFACE,
+                    cfg.getGlassAlphaPercent(),
+                    (0x66 << 24) | (cfg.getAccentColor() & 0x00FFFFFF),
+                    AndroidUtilities.dp(22)));
+            pill.setElevation(AndroidUtilities.dp(6));
+            pill.setOnClickListener(v -> AvnTgColdArchive.openColdArchive(ctx, fragment));
+            contentView.addView(pill, LayoutHelper.createFrame(
+                    LayoutHelper.WRAP_CONTENT,
+                    LayoutHelper.WRAP_CONTENT,
+                    Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL,
+                    0, 0, 0, 24));
+        } catch (Throwable ignored) {
+        }
+    }
+
     public static void attachChatWallpaper(FrameLayout contentView, BaseFragment fragment) {
         if (contentView == null) {
             return;
@@ -128,8 +167,9 @@ public final class AvnTgBootstrap {
             return;
         }
         try {
-            headerItem.addSubItem(MENU_ID_AI_EDIT, "AI-редактор текста");
-            headerItem.addSubItem(MENU_ID_COLD_ARCHIVE, "Суб-архив (заморозить/вернуть)");
+            headerItem.addSubItem(MENU_ID_AI_EDIT, "AI-редактор AvnGram");
+            headerItem.addSubItem(MENU_ID_COLD_ARCHIVE, "В суб-архив (скрытый архив)");
+            headerItem.addSubItem(MENU_ID_AUTODOT_EXCLUDE, "Авто-точка: искл./вкл. для чата");
             headerItem.addSubItem(MENU_ID_VPS_MODAL, "Сеть и VPS");
         } catch (Throwable ignored) {
         }
@@ -156,8 +196,22 @@ public final class AvnTgBootstrap {
         if (id == MENU_ID_COLD_ARCHIVE) {
             boolean frozen = AvnTgColdArchive.toggleFreeze(dialogId);
             Toast.makeText(activity,
-                    frozen ? "Чат перемещён в суб-архив" : "Чат возвращён из суб-архива",
+                    frozen ? "Чат скрыт в суб-архив" : "Чат возвращён из суб-архива",
                     Toast.LENGTH_SHORT).show();
+            if (frozen) {
+                fragment.finishFragment();
+            }
+            return true;
+        }
+        if (id == MENU_ID_AUTODOT_EXCLUDE) {
+            AvnTgConfig cfg = AvnTgConfig.get();
+            if (cfg != null) {
+                boolean excluded = cfg.toggleAutoDotExcluded(dialogId);
+                Toast.makeText(activity,
+                        excluded ? "Авто-точка отключена для этого чата"
+                                : "Авто-точка снова активна для этого чата",
+                        Toast.LENGTH_SHORT).show();
+            }
             return true;
         }
         if (id == MENU_ID_VPS_MODAL) {
@@ -168,8 +222,15 @@ public final class AvnTgBootstrap {
     }
 
     public static CharSequence maybeApplyAutoDot(CharSequence text) {
+        return maybeApplyAutoDot(text, 0L);
+    }
+
+    public static CharSequence maybeApplyAutoDot(CharSequence text, long dialogId) {
         AvnTgConfig cfg = AvnTgConfig.get();
         if (cfg == null || !cfg.isAutoDotEnabled() || text == null) {
+            return text;
+        }
+        if (dialogId != 0L && cfg.isAutoDotExcluded(dialogId)) {
             return text;
         }
         return AvnTgLogic.applyAutoDot(text.toString());

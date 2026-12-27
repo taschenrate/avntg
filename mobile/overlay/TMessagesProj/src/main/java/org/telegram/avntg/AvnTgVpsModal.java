@@ -66,9 +66,9 @@ public final class AvnTgVpsModal {
         b.setAllCaps(false);
         b.setTextColor(AvnTgTheme.COLOR_TEXT);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(accent ? AvnTgTheme.COLOR_ACCENT_DARK : AvnTgTheme.COLOR_SURFACE_ELEVATED);
+        bg.setColor(accent ? AvnTgTheme.accentDark() : AvnTgTheme.COLOR_SURFACE_ELEVATED);
         bg.setCornerRadius(dp(ctx, 8));
-        bg.setStroke(dp(ctx, 1), accent ? AvnTgTheme.COLOR_ACCENT : AvnTgTheme.COLOR_DIVIDER);
+        bg.setStroke(dp(ctx, 1), accent ? AvnTgTheme.accent() : AvnTgTheme.COLOR_DIVIDER);
         b.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -97,7 +97,7 @@ public final class AvnTgVpsModal {
         TextView statusView = new TextView(context);
         statusView.setText(mgr.getStatusBadgeText()
                 + (country.isEmpty() ? "" : "  |  Регион: " + country));
-        statusView.setTextColor(AvnTgTheme.COLOR_ACCENT);
+        statusView.setTextColor(AvnTgTheme.accent());
         statusView.setTextSize(13f);
         statusView.setGravity(Gravity.START);
         root.addView(statusView);

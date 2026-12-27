@@ -76,11 +76,71 @@ public final class AvnTgConfig {
     }
 
     public int getGlassAlphaPercent() {
-        return AvnTgLogic.clamp(prefs.getInt("glass_alpha", 72), 35, 95);
+        return AvnTgLogic.clamp(prefs.getInt("glass_alpha", 68), 35, 95);
     }
 
     public void setGlassAlphaPercent(int percent) {
         prefs.edit().putInt("glass_alpha", AvnTgLogic.clamp(percent, 35, 95)).apply();
+    }
+
+    public int getAccentColorIndex() {
+        return AvnTgLogic.clamp(prefs.getInt("accent_idx", 0), 0, AvnTgLogic.ACCENT_COLORS.length - 1);
+    }
+
+    public void setAccentColorIndex(int index) {
+        prefs.edit().putInt("accent_idx", AvnTgLogic.clamp(index, 0, AvnTgLogic.ACCENT_COLORS.length - 1)).apply();
+    }
+
+    public int getAccentColor() {
+        return AvnTgLogic.getAccentColor(getAccentColorIndex());
+    }
+
+    public int getAccentColorDark() {
+        return AvnTgLogic.getAccentColorDark(getAccentColorIndex());
+    }
+
+    public int getOutBubbleTint() {
+        return AvnTgLogic.getOutBubbleTint(getAccentColorIndex());
+    }
+
+    public boolean isHideNewsTab() {
+        return prefs.getBoolean("hide_news_tab", true);
+    }
+
+    public void setHideNewsTab(boolean value) {
+        prefs.edit().putBoolean("hide_news_tab", value).apply();
+    }
+
+    public boolean isHideContactsTab() {
+        return prefs.getBoolean("hide_contacts_tab", false);
+    }
+
+    public void setHideContactsTab(boolean value) {
+        prefs.edit().putBoolean("hide_contacts_tab", value).apply();
+    }
+
+    public boolean isHideCallsTab() {
+        return prefs.getBoolean("hide_calls_tab", false);
+    }
+
+    public void setHideCallsTab(boolean value) {
+        prefs.edit().putBoolean("hide_calls_tab", value).apply();
+    }
+
+    public boolean isMoveSettingsToProfile() {
+        return prefs.getBoolean("move_settings_to_profile", false);
+    }
+
+    public void setMoveSettingsToProfile(boolean value) {
+        prefs.edit().putBoolean("move_settings_to_profile", value).apply();
+    }
+
+    public boolean isCompactTgSettings() {
+        return prefs.getBoolean("compact_tg_settings", true);
+    }
+
+    public void setCompactTgSettings(boolean value) {
+        prefs.edit().putBoolean("compact_tg_settings", value).apply();
     }
 
     public int getWallpaperKind() {
@@ -280,6 +340,34 @@ public final class AvnTgConfig {
 
     public void setAutoDotEnabled(boolean value) {
         prefs.edit().putBoolean("auto_dot", value).apply();
+    }
+
+    public Set<String> getAutoDotExcludedDialogIds() {
+        return new HashSet<>(prefs.getStringSet("auto_dot_excluded_ids", new HashSet<>()));
+    }
+
+    public boolean isAutoDotExcluded(long dialogId) {
+        return prefs.getStringSet("auto_dot_excluded_ids", new HashSet<>())
+                .contains(String.valueOf(dialogId));
+    }
+
+    public boolean toggleAutoDotExcluded(long dialogId) {
+        String key = String.valueOf(dialogId);
+        Set<String> ids = getAutoDotExcludedDialogIds();
+        boolean excluded;
+        if (ids.contains(key)) {
+            ids.remove(key);
+            excluded = false;
+        } else {
+            ids.add(key);
+            excluded = true;
+        }
+        prefs.edit().putStringSet("auto_dot_excluded_ids", new HashSet<>(ids)).apply();
+        return excluded;
+    }
+
+    public void clearAutoDotExclusions() {
+        prefs.edit().putStringSet("auto_dot_excluded_ids", new HashSet<>()).apply();
     }
 
     public int getAiProvider() {

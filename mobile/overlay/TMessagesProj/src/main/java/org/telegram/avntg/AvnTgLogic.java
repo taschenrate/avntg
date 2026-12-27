@@ -14,7 +14,59 @@ public final class AvnTgLogic {
     public static final int VPS_MODE_MANUAL = 1;
     public static final int VPS_MODE_OFF = 2;
 
-    public static final int MAX_ACCOUNTS = 16;
+    public static final int MAX_ACCOUNTS = 32;
+
+    public static final int[] ACCENT_COLORS = new int[]{
+            0xFFFF6B00,
+            0xFFFF9F1C,
+            0xFFFF3B5C,
+            0xFF00C2FF,
+            0xFF18D17B,
+            0xFF9D6BFF
+    };
+
+    public static final int[] ACCENT_COLORS_DARK = new int[]{
+            0xFFCC4E00,
+            0xFFC87400,
+            0xFFC91C3B,
+            0xFF008EC4,
+            0xFF0F9C59,
+            0xFF6E3ED1
+    };
+
+    public static final int[] OUT_BUBBLE_TINTS = new int[]{
+            0xFF3A1B08,
+            0xFF3A2606,
+            0xFF3A101A,
+            0xFF082A3A,
+            0xFF093320,
+            0xFF21143A
+    };
+
+    public static final String[] ACCENT_NAMES = new String[]{
+            "Тёмно-оранжевый",
+            "Янтарный",
+            "Рубин",
+            "Ледяной циан",
+            "Изумруд",
+            "Аметист"
+    };
+
+    public static int getAccentColor(int index) {
+        return ACCENT_COLORS[clamp(index, 0, ACCENT_COLORS.length - 1)];
+    }
+
+    public static int getAccentColorDark(int index) {
+        return ACCENT_COLORS_DARK[clamp(index, 0, ACCENT_COLORS_DARK.length - 1)];
+    }
+
+    public static int getOutBubbleTint(int index) {
+        return OUT_BUBBLE_TINTS[clamp(index, 0, OUT_BUBBLE_TINTS.length - 1)];
+    }
+
+    public static String getAccentName(int index) {
+        return ACCENT_NAMES[clamp(index, 0, ACCENT_NAMES.length - 1)];
+    }
 
     public enum VpsGuardAction {
         NONE,

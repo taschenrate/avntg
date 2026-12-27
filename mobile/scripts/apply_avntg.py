@@ -13,17 +13,34 @@ MOBILE = ROOT / "mobile"
 LOCK_FILE = MOBILE / "upstream.lock.json"
 OVERLAY_DIR = MOBILE / "overlay"
 
+
+def _build_connections_manager_switch(count: int) -> str:
+    lines = [
+        "ConnectionsManager& ConnectionsManager::getInstance(int32_t instanceNum) {",
+        "    switch (instanceNum) {",
+    ]
+    for i in range(count):
+        lines.append(f"        case {i}:")
+        if i == count - 1:
+            lines.append("        default:")
+        lines.append(f"            static ConnectionsManager instance{i}({i});")
+        lines.append(f"            return instance{i};")
+    lines.append("    }")
+    lines.append("}")
+    return "\n".join(lines)
+
+
 PATCHES = [
     (
         "TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java",
         [
             (
                 "public final static int MAX_ACCOUNT_DEFAULT_COUNT = 3;",
-                "public final static int MAX_ACCOUNT_DEFAULT_COUNT = 16;",
+                "public final static int MAX_ACCOUNT_DEFAULT_COUNT = 32;",
             ),
             (
                 "public final static int MAX_ACCOUNT_COUNT = 4;",
-                "public final static int MAX_ACCOUNT_COUNT = 16;",
+                "public final static int MAX_ACCOUNT_COUNT = 32;",
             ),
             (
                 "return hasPremiumOnAccounts() ? 5 : 3;",
@@ -36,7 +53,7 @@ PATCHES = [
         [
             (
                 "#define MAX_ACCOUNT_COUNT 5",
-                "#define MAX_ACCOUNT_COUNT 16",
+                "#define MAX_ACCOUNT_COUNT 32",
             ),
         ],
     ),
@@ -44,79 +61,8 @@ PATCHES = [
         "TMessagesProj/jni/tgnet/ConnectionsManager.cpp",
         [
             (
-                """ConnectionsManager& ConnectionsManager::getInstance(int32_t instanceNum) {
-    switch (instanceNum) {
-        case 0:
-            static ConnectionsManager instance0(0);
-            return instance0;
-        case 1:
-            static ConnectionsManager instance1(1);
-            return instance1;
-        case 2:
-            static ConnectionsManager instance2(2);
-            return instance2;
-        case 3:
-            static ConnectionsManager instance3(3);
-            return instance3;
-        case 4:
-        default:
-            static ConnectionsManager instance4(4);
-            return instance4;
-    }
-}""",
-                """ConnectionsManager& ConnectionsManager::getInstance(int32_t instanceNum) {
-    switch (instanceNum) {
-        case 0:
-            static ConnectionsManager instance0(0);
-            return instance0;
-        case 1:
-            static ConnectionsManager instance1(1);
-            return instance1;
-        case 2:
-            static ConnectionsManager instance2(2);
-            return instance2;
-        case 3:
-            static ConnectionsManager instance3(3);
-            return instance3;
-        case 4:
-            static ConnectionsManager instance4(4);
-            return instance4;
-        case 5:
-            static ConnectionsManager instance5(5);
-            return instance5;
-        case 6:
-            static ConnectionsManager instance6(6);
-            return instance6;
-        case 7:
-            static ConnectionsManager instance7(7);
-            return instance7;
-        case 8:
-            static ConnectionsManager instance8(8);
-            return instance8;
-        case 9:
-            static ConnectionsManager instance9(9);
-            return instance9;
-        case 10:
-            static ConnectionsManager instance10(10);
-            return instance10;
-        case 11:
-            static ConnectionsManager instance11(11);
-            return instance11;
-        case 12:
-            static ConnectionsManager instance12(12);
-            return instance12;
-        case 13:
-            static ConnectionsManager instance13(13);
-            return instance13;
-        case 14:
-            static ConnectionsManager instance14(14);
-            return instance14;
-        case 15:
-        default:
-            static ConnectionsManager instance15(15);
-            return instance15;
-    }
-}""",
+                _build_connections_manager_switch(5),
+                _build_connections_manager_switch(32),
             ),
         ],
     ),
@@ -126,6 +72,14 @@ PATCHES = [
             (
                 "NativeLoader.initNativeLibs(ApplicationLoader.applicationContext);",
                 "NativeLoader.initNativeLibs(ApplicationLoader.applicationContext);\n        org.telegram.avntg.AvnTgBootstrap.onAppInit(ApplicationLoader.applicationContext);",
+            ),
+            (
+                "ConnectionsManager.getInstance(a).checkConnection();\n                        FileLoader.getInstance(a).onNetworkChanged(isSlow);",
+                "if (a == 0 || UserConfig.getInstance(a).isClientActivated()) {\n                            ConnectionsManager.getInstance(a).checkConnection();\n                            FileLoader.getInstance(a).onNetworkChanged(isSlow);\n                        }",
+            ),
+            (
+                "ContactsController.getInstance(a).checkAppAccount();\n            DownloadController.getInstance(a);",
+                "if (a == 0 || UserConfig.getInstance(a).isClientActivated()) {\n                ContactsController.getInstance(a).checkAppAccount();\n                DownloadController.getInstance(a);\n            }",
             ),
         ],
     ),
@@ -173,8 +127,40 @@ PATCHES = [
         "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
         [
             (
+                "return messagesController.dialogsUnreadOnly;",
+                "return org.telegram.avntg.AvnTgBootstrap.filterDialogs(messagesController.dialogsUnreadOnly, folderId);",
+            ),
+            (
                 "return messagesController.getDialogs(folderId);",
                 "return org.telegram.avntg.AvnTgBootstrap.filterDialogs(messagesController.getDialogs(folderId), folderId);",
+            ),
+            (
+                "return messagesController.dialogsForward;",
+                "return org.telegram.avntg.AvnTgBootstrap.filterDialogs(messagesController.dialogsForward, folderId);",
+            ),
+            (
+                "return messagesController.dialogsUsersOnly;",
+                "return org.telegram.avntg.AvnTgBootstrap.filterDialogs(messagesController.dialogsUsersOnly, folderId);",
+            ),
+            (
+                "return messagesController.dialogsChannelsOnly;",
+                "return org.telegram.avntg.AvnTgBootstrap.filterDialogs(messagesController.dialogsChannelsOnly, folderId);",
+            ),
+            (
+                "return messagesController.dialogsGroupsOnly;",
+                "return org.telegram.avntg.AvnTgBootstrap.filterDialogs(messagesController.dialogsGroupsOnly, folderId);",
+            ),
+            (
+                "return dialogFilter.dialogsForward;",
+                "return org.telegram.avntg.AvnTgBootstrap.filterDialogs(dialogFilter.dialogsForward, folderId);",
+            ),
+            (
+                "return dialogFilter.dialogs;",
+                "return org.telegram.avntg.AvnTgBootstrap.filterDialogs(dialogFilter.dialogs, folderId);",
+            ),
+            (
+                "ViewCompat.setOnApplyWindowInsetsListener(fragmentView, this::onApplyWindowInsets);\n        return fragmentView;",
+                "org.telegram.avntg.AvnTgBootstrap.attachColdArchiveBarIfArchive(this, contentView, folderId);\n        ViewCompat.setOnApplyWindowInsetsListener(fragmentView, this::onApplyWindowInsets);\n        return fragmentView;",
             ),
         ],
     ),
@@ -183,7 +169,7 @@ PATCHES = [
         [
             (
                 "if (!hasOnlyEmoji) {\n            text = AndroidUtilities.getTrimmedString(text);\n        }",
-                "if (!hasOnlyEmoji) {\n            text = AndroidUtilities.getTrimmedString(text);\n            text = org.telegram.avntg.AvnTgBootstrap.maybeApplyAutoDot(text);\n        }",
+                "if (!hasOnlyEmoji) {\n            text = AndroidUtilities.getTrimmedString(text);\n            text = org.telegram.avntg.AvnTgBootstrap.maybeApplyAutoDot(text, dialog_id);\n        }",
             ),
         ],
     ),
@@ -219,6 +205,27 @@ PATCHES = [
                 "public void markDialogAsRead(long dialogId, int maxPositiveId, int maxNegativeId, int maxDate, boolean popup, long threadId, int countDiff, boolean readNow, int scheduledCount) {",
                 "public void markDialogAsRead(long dialogId, int maxPositiveId, int maxNegativeId, int maxDate, boolean popup, long threadId, int countDiff, boolean readNow, int scheduledCount) {\n        if (org.telegram.avntg.AvnTgGhostHelper.shouldSuppressRead()) {\n            return;\n        }",
             ),
+            (
+                "public boolean newsFeedAllowed() {",
+                "public boolean newsFeedAllowed() {\n        if (org.telegram.avntg.AvnTgConfig.isInitialized() && org.telegram.avntg.AvnTgConfig.get().isHideNewsTab()) {\n            return false;\n        }",
+            ),
+            (
+                "public boolean callsTabShown() {",
+                "public boolean callsTabShown() {\n        if (org.telegram.avntg.AvnTgConfig.isInitialized() && org.telegram.avntg.AvnTgConfig.get().isHideCallsTab()) {\n            return false;\n        }",
+            ),
+        ],
+    ),
+    (
+        "TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java",
+        [
+            (
+                "tabsView.setViewVisible(tabs[INDEX_CONTACTS], !newsTabShown, animated);\n            tabsView.setViewVisible(tabs[INDEX_SETTINGS], !callsTabShown, animated);\n            tabsView.setViewVisible(tabs[INDEX_CALLS], callsTabShown, animated);",
+                "tabsView.setViewVisible(tabs[INDEX_CONTACTS], !newsTabShown && (!org.telegram.avntg.AvnTgConfig.isInitialized() || !org.telegram.avntg.AvnTgConfig.get().isHideContactsTab()), animated);\n            tabsView.setViewVisible(tabs[INDEX_SETTINGS], !callsTabShown && (!org.telegram.avntg.AvnTgConfig.isInitialized() || !org.telegram.avntg.AvnTgConfig.get().isMoveSettingsToProfile()), animated);\n            tabsView.setViewVisible(tabs[INDEX_CALLS], callsTabShown && (!org.telegram.avntg.AvnTgConfig.isInitialized() || !org.telegram.avntg.AvnTgConfig.get().isHideCallsTab()), animated);",
+            ),
+            (
+                "tabs[INDEX_CALLS].setOnLongClickListener(this::openCallsSelector);",
+                "tabs[INDEX_CALLS].setOnLongClickListener(this::openCallsSelector);\n        tabs[INDEX_PROFILE].setOnLongClickListener(v -> {\n            presentFragment(new org.telegram.avntg.AvnTgSettingsActivity());\n            return true;\n        });",
+            ),
         ],
     ),
     (
@@ -226,7 +233,15 @@ PATCHES = [
         [
             (
                 "items.add(UItem.asCustomShadow(topView, 200 - 12));",
-                "items.add(UItem.asCustomShadow(topView, 200 - 12));\n        items.add(SettingCell.Factory.of(9900, 0xFFFF6B00, 0xFFCC4E00, R.drawable.settings_chat, \"AvnTG\", null, org.telegram.avntg.AvnTgVpsManager.get().getStatusBadgeText()));\n        items.add(UItem.asShadow(null));",
+                "items.add(UItem.asCustomShadow(topView, 200 - 12));\n        items.add(UItem.asHeader(\"AvnGram\"));\n        items.add(SettingCell.Factory.of(9900, org.telegram.avntg.AvnTgTheme.accent(), org.telegram.avntg.AvnTgTheme.accentDark(), R.drawable.settings_chat, \"Настройки AvnGram\", \"Темы · Apple Glass · Приватность · VPS\", org.telegram.avntg.AvnTgVpsManager.get().getStatusBadgeText()));\n        if (!org.telegram.avntg.AvnTgConfig.isInitialized() || (!org.telegram.avntg.AvnTgConfig.get().isColdArchiveHidden() && !org.telegram.avntg.AvnTgConfig.get().isStreamerMode())) {\n            items.add(SettingCell.Factory.of(9901, 0xFF3A3A46, 0xFF23232C, R.drawable.settings_folders, \"Суб-архив\", \"Скрытый архив с защитой PIN\", org.telegram.avntg.AvnTgColdArchive.getFrozenCount() > 0 ? String.valueOf(org.telegram.avntg.AvnTgColdArchive.getFrozenCount()) : \"\"));\n        }\n        items.add(UItem.asShadow(null));\n        items.add(UItem.asHeader(\"Настройки Telegram\"));",
+            ),
+            (
+                "if (walletAbove && getMessagesController().config.walletAvailable.get()) {",
+                "if (walletAbove && getMessagesController().config.walletAvailable.get() && (!org.telegram.avntg.AvnTgConfig.isInitialized() || !org.telegram.avntg.AvnTgConfig.get().isLiteHideWallet())) {",
+            ),
+            (
+                "if (!walletAbove && getMessagesController().config.walletAvailable.get()) {",
+                "if (!walletAbove && getMessagesController().config.walletAvailable.get() && (!org.telegram.avntg.AvnTgConfig.isInitialized() || !org.telegram.avntg.AvnTgConfig.get().isLiteHideWallet())) {",
             ),
             (
                 "if (!getMessagesController().premiumFeaturesBlocked()) {\n            items.add(SettingCell.Factory.of(11, 0xFFB659FF, 0xFF617CFF, R.drawable.settings_premium, getString(R.string.TelegramPremium)));\n        }",
@@ -245,14 +260,32 @@ PATCHES = [
                 "if (!getMessagesController().premiumPurchaseBlocked() && (!org.telegram.avntg.AvnTgConfig.isInitialized() || !org.telegram.avntg.AvnTgConfig.get().isLiteHideGifts())) {\n            items.add(SettingCell.Factory.of(16, 0xFFF38B31, 0xFFE26314, R.drawable.settings_gift, getString(R.string.SendAGift)));\n        }",
             ),
             (
+                """        items.add(UItem.asHeader(getString(R.string.SettingsHelp)));
+        items.add(SettingCell.Factory.of(17, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_ask, getString(R.string.AskAQuestion)));
+        items.add(SettingCell.Factory.of(18, IconBackgroundColors.BLUE_LIGHT.top, IconBackgroundColors.BLUE_LIGHT.bottom, R.drawable.settings_faq, getString(R.string.TelegramFAQ)));
+        items.add(SettingCell.Factory.of(23, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_features, getString(R.string.TelegramFeatures)));
+        items.add(SettingCell.Factory.of(19, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_policy, getString(R.string.PrivacyPolicy)));""",
+                """        if (!org.telegram.avntg.AvnTgConfig.isInitialized() || !org.telegram.avntg.AvnTgConfig.get().isCompactTgSettings()) {
+            items.add(UItem.asHeader(getString(R.string.SettingsHelp)));
+            items.add(SettingCell.Factory.of(17, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_ask, getString(R.string.AskAQuestion)));
+            items.add(SettingCell.Factory.of(18, IconBackgroundColors.BLUE_LIGHT.top, IconBackgroundColors.BLUE_LIGHT.bottom, R.drawable.settings_faq, getString(R.string.TelegramFAQ)));
+            items.add(SettingCell.Factory.of(23, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_features, getString(R.string.TelegramFeatures)));
+            items.add(SettingCell.Factory.of(19, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_policy, getString(R.string.PrivacyPolicy)));
+        }""",
+            ),
+            (
                 "switch (item.id) {\n            case 1:",
-                "switch (item.id) {\n            case 9900:\n                presentSettingFragment(new org.telegram.avntg.AvnTgSettingsActivity());\n                break;\n            case 1:",
+                "switch (item.id) {\n            case 9900:\n                presentSettingFragment(new org.telegram.avntg.AvnTgSettingsActivity());\n                break;\n            case 9901:\n                org.telegram.avntg.AvnTgColdArchive.openColdArchive(getParentActivity(), this);\n                break;\n            case 1:",
             ),
         ],
     ),
     (
         "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java",
         [
+            (
+                "public static int getColor(int key, ResourcesProvider provider) {",
+                "public static int getColor(int key, ResourcesProvider provider) {\n        Integer avnColor = org.telegram.avntg.AvnTgTheme.resolveColor(key);\n        if (avnColor != null) {\n            return avnColor;\n        }",
+            ),
             (
                 "public static int getColor(int key, boolean[] isDefault, boolean ignoreAnimation) {",
                 "public static int getColor(int key, boolean[] isDefault, boolean ignoreAnimation) {\n        Integer avnColor = org.telegram.avntg.AvnTgTheme.resolveColor(key);\n        if (avnColor != null) {\n            if (isDefault != null) {\n                isDefault[0] = false;\n            }\n            return avnColor;\n        }",
@@ -273,8 +306,8 @@ PATCHES = [
     (
         "TMessagesProj/src/main/res/values/strings.xml",
         [
-            ('<string name="AppName">Telegram</string>', '<string name="AppName">AvnTG</string>'),
-            ('<string name="AppNameBeta">Telegram Beta</string>', '<string name="AppNameBeta">AvnTG</string>'),
+            ('<string name="AppName">Telegram</string>', '<string name="AppName">AvnGram</string>'),
+            ('<string name="AppNameBeta">Telegram Beta</string>', '<string name="AppNameBeta">AvnGram</string>'),
         ],
     ),
     (
@@ -315,12 +348,18 @@ def check_anchors_remote():
     fail_count = 0
     for rel_path, replacements in PATCHES:
         url = f"{base_url}/{rel_path}"
-        req = urllib.request.Request(url, headers={"User-Agent": "AvnTG-Overlay-Check/1.0"})
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                text = resp.read().decode("utf-8").replace("\r\n", "\n")
-        except Exception as e:
-            print(f"[FAIL] {rel_path}: fetch error: {e}")
+        req = urllib.request.Request(url, headers={"User-Agent": "AvnGram-Overlay-Check/1.0"})
+        text = None
+        last_err = None
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    text = resp.read().decode("utf-8").replace("\r\n", "\n")
+                break
+            except Exception as e:
+                last_err = e
+        if text is None:
+            print(f"[FAIL] {rel_path}: fetch error: {last_err}")
             fail_count += len(replacements)
             continue
         for idx, (needle, _repl) in enumerate(replacements, 1):
@@ -346,7 +385,6 @@ def copy_overlay_sources(upstream: Path):
 
 
 def copy_assets_and_icons(upstream: Path):
-    # Copy 20 AvnTG static wallpapers into Android assets
     wp_src = ROOT / "Telegram" / "Resources" / "avntg_wallpapers"
     wp_dst = upstream / "TMessagesProj" / "src" / "main" / "assets" / "avntg_wallpapers"
     if wp_src.exists():
@@ -360,7 +398,6 @@ def copy_assets_and_icons(upstream: Path):
                 count += 1
         print(f"[ASSETS] Copied {count} wallpapers to {wp_dst}")
 
-    # Copy AvnTG dark-orange launcher icon PNGs (base + standalone adaptive icon foregrounds)
     art_dir = ROOT / "Telegram" / "Resources" / "art"
     icon_map = {
         "icon48.png": "mipmap-mdpi",
@@ -418,7 +455,24 @@ def copy_assets_and_icons(upstream: Path):
     base_anydpi.mkdir(parents=True, exist_ok=True)
     (base_anydpi / "ic_launcher.xml").write_text(adaptive_xml, encoding="utf-8")
     (base_anydpi / "ic_launcher_round.xml").write_text(adaptive_xml, encoding="utf-8")
-    print("[ICON] Updated adaptive icon XMLs (obsidian #0D0D0F + AvnTG foreground)")
+    print("[ICON] Updated adaptive icon XMLs (obsidian #0D0D0F + AvnGram foreground)")
+
+
+def patch_localized_app_names(upstream: Path):
+    for rel in ("TMessagesProj/src/main/res/values-ru/strings.xml",):
+        p = upstream / rel
+        if p.exists():
+            text = p.read_text(encoding="utf-8").replace("\r\n", "\n")
+            new_text = text.replace(
+                '<string name="AppName">Telegram</string>',
+                '<string name="AppName">AvnGram</string>',
+            ).replace(
+                '<string name="AppNameBeta">Telegram Beta</string>',
+                '<string name="AppNameBeta">AvnGram</string>',
+            )
+            if new_text != text:
+                p.write_text(new_text, encoding="utf-8")
+                print(f"[STRINGS] Renamed AppName to AvnGram in {rel}")
 
 
 def patch_proguard_rules(upstream: Path):
@@ -466,7 +520,7 @@ def download_sing_box_android(upstream: Path, lock: dict):
         print(f"[SING-BOX] Already present: {out_bin}")
         return
     print(f"[SING-BOX] Downloading {url}...")
-    req = urllib.request.Request(url, headers={"User-Agent": "AvnTG-Android-Build/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "AvnGram-Android-Build/1.0"})
     with urllib.request.urlopen(req, timeout=120) as resp:
         blob = resp.read()
     with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tf:
@@ -500,7 +554,7 @@ def apply_patches(upstream: Path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Apply AvnTG overlay onto Telegram-Android upstream")
+    parser = argparse.ArgumentParser(description="Apply AvnGram overlay onto Telegram-Android upstream")
     parser.add_argument("--upstream", default=str(MOBILE / "upstream"))
     parser.add_argument("--check-anchors-remote", action="store_true")
     parser.add_argument("--skip-singbox", action="store_true")
@@ -518,11 +572,12 @@ def main():
     copy_overlay_sources(upstream)
     copy_assets_and_icons(upstream)
     apply_patches(upstream)
+    patch_localized_app_names(upstream)
     patch_proguard_rules(upstream)
     patch_google_services(upstream, lock["package_id"])
     if not args.skip_singbox:
         download_sing_box_android(upstream, lock)
-    print("AvnTG mobile overlay applied successfully.")
+    print("AvnGram mobile overlay applied successfully.")
 
 
 if __name__ == "__main__":

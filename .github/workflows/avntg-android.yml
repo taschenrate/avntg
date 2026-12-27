@@ -92,17 +92,17 @@ jobs:
         run: |
           APK=$(find mobile/upstream/TMessagesProj_AppStandalone/build/outputs/apk -name "*.apk" | head -n 1)
           test -n "$APK"
-          cp "$APK" AvnTG-android-arm64.apk
-          sha256sum AvnTG-android-arm64.apk > SHA256SUMS-android.txt
+          cp "$APK" AvnGram-android-arm64.apk
+          sha256sum AvnGram-android-arm64.apk > SHA256SUMS-android.txt
           cat SHA256SUMS-android.txt
-          ls -lh AvnTG-android-arm64.apk
+          ls -lh AvnGram-android-arm64.apk
 
-      - name: Upload AvnTG-android-arm64 artifact
+      - name: Upload AvnGram-android-arm64 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AvnTG-android-arm64
+          name: AvnGram-android-arm64
           path: |
-            AvnTG-android-arm64.apk
+            AvnGram-android-arm64.apk
             SHA256SUMS-android.txt
           retention-days: 30
 
@@ -110,4 +110,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload v7.5.3-avntg.1 AvnTG-android-arm64.apk SHA256SUMS-android.txt --clobber -R "${{ github.repository }}"
+          gh release upload v7.5.3-avntg.1 AvnGram-android-arm64.apk SHA256SUMS-android.txt --clobber -R "${{ github.repository }}"

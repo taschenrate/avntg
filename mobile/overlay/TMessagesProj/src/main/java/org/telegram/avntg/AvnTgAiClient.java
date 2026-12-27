@@ -58,7 +58,7 @@ public final class AvnTgAiClient {
         }
         String apiKey = cfg.getAiApiKey();
         if (apiKey == null || apiKey.isEmpty()) {
-            cb.onDone(false, "Укажите API-ключ в Настройки -> AvnTG -> AI-редактор");
+            cb.onDone(false, "Укажите API-ключ в Настройки -> AvnGram -> AI-редактор");
             return;
         }
         int provider = cfg.getAiProvider();
@@ -186,7 +186,7 @@ public final class AvnTgAiClient {
                 AvnTgLogic.getAiPresetName(3)
         };
         new AlertDialog.Builder(context, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
-                .setTitle("AI-редактор")
+                .setTitle("AI-редактор AvnGram")
                 .setSingleChoiceItems(presets, defaultPreset, (dialog, which) -> {
                     dialog.dismiss();
                     if (cfg != null) {
