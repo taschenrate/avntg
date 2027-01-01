@@ -98,7 +98,7 @@ jobs:
           ls -lh AvnGram-android-arm64.apk
 
       - name: Upload AvnGram-android-arm64 artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: AvnGram-android-arm64
           path: |
